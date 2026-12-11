@@ -5,7 +5,7 @@ using System.Linq;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Todas las sesiones de audio de una misma aplicación (p. ej. varias de Chrome).</summary>
 public sealed class AppGroup

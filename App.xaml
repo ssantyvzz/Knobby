@@ -1,4 +1,4 @@
-<Application x:Class="VolumeControl.App"
+<Application x:Class="Knobby.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ThemeMode="System">

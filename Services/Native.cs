@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 internal static class Native
 {

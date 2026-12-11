@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Interop;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>
 /// Atajo global con RegisterHotKey: Windows solo avisa de la combinación registrada;

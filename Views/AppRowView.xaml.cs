@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 
-namespace VolumeControl;
+namespace Knobby;
 
 public partial class AppRowView : UserControl
 {

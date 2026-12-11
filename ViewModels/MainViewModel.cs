@@ -7,9 +7,9 @@ using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using VolumeControl.Services;
+using Knobby.Services;
 
-namespace VolumeControl.ViewModels;
+namespace Knobby.ViewModels;
 
 public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
 {

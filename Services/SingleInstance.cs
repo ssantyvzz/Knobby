@@ -1,13 +1,13 @@
 using System;
 using System.Threading;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Instancia única: una segunda ejecución avisa a la primera para que muestre su ventana.</summary>
 public sealed class SingleInstance : IDisposable
 {
-    private const string MutexName = "Local\\ControlVolumen.SingleInstance";
-    private const string EventName = "Local\\ControlVolumen.Show";
+    private const string MutexName = "Local\\Knobby.SingleInstance";
+    private const string EventName = "Local\\Knobby.Show";
 
     private Mutex? _mutex;
     private EventWaitHandle? _event;

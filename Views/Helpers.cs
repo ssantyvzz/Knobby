@@ -4,9 +4,9 @@ using System.Text;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using VolumeControl.ViewModels;
+using Knobby.ViewModels;
 
-namespace VolumeControl;
+namespace Knobby;
 
 internal static class VolumeIcons
 {

@@ -1,13 +1,13 @@
 using System;
 using Microsoft.Win32;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Inicio automático con Windows (clave Run del usuario; sin permisos de administrador).</summary>
 public static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "ControlVolumen";
+    private const string ValueName = "Knobby";
 
     private static string Command => $"\"{Environment.ProcessPath}\" --hidden";
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Icono de la bandeja del sistema (WinForms NotifyIcon, único uso de WinForms).</summary>
 public sealed class TrayService : IDisposable

@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using VolumeControl.Services;
+using Knobby.Services;
 
-namespace VolumeControl;
+namespace Knobby;
 
 /// <summary>Indicador flotante de volumen: no roba el foco, deja pasar los clics y se desvanece solo.</summary>
 public partial class OsdWindow : Window

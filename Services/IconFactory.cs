@@ -7,7 +7,7 @@ using System.Windows.Interop;
 using ImageSource = System.Windows.Media.ImageSource;
 using System.Windows.Media.Imaging;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Iconos de la app (altavoz sobre el color de acento de Windows) e iconos de otras apps.</summary>
 internal static class IconFactory

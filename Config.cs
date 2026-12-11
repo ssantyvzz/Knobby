@@ -1,8 +1,8 @@
-namespace VolumeControl;
+namespace Knobby;
 
 public static class Config
 {
-    public const string AppTitle = "Control de Volumen";
+    public const string AppTitle = "Knobby";
     public const double WindowWidth = 360;
     public const double WindowHeight = 600; // altura inicial; luego se recuerda la que dejes
     public const double MinHeight = 420;

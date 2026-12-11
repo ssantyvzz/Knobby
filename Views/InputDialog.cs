@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace VolumeControl;
+namespace Knobby;
 
 internal sealed class InputDialog : Window
 {

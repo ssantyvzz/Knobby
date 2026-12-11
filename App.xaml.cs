@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Windows;
-using VolumeControl.Services;
-using VolumeControl.ViewModels;
+using Knobby.Services;
+using Knobby.ViewModels;
 
-namespace VolumeControl;
+namespace Knobby;
 
 public partial class App : System.Windows.Application
 {
@@ -14,7 +14,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        Native.SetCurrentProcessExplicitAppUserModelID("ControlVolumen.App");
+        Native.SetCurrentProcessExplicitAppUserModelID("Knobby.App");
 
         _instance = new SingleInstance();
         if (!_instance.Acquire())

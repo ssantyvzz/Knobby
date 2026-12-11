@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>
 /// Cambiar el dispositivo de salida predeterminado de Windows.

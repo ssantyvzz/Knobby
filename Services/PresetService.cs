@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using VolumeControl.ViewModels;
+using Knobby.ViewModels;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 /// <summary>Almacén y lógica de presets (sin nada de interfaz).</summary>
 public sealed class PresetService

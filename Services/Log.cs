@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
-/// <summary>Registro sencillo en %APPDATA%\ControlVolumen\error.log.</summary>
+/// <summary>Registro sencillo en %APPDATA%\Knobby\error.log.</summary>
 public static class Log
 {
     private static readonly object Gate = new();

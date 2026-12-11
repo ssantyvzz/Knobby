@@ -2,9 +2,9 @@ using System;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using VolumeControl.Services;
+using Knobby.Services;
 
-namespace VolumeControl.ViewModels;
+namespace Knobby.ViewModels;
 
 /// <summary>Una fila del mezclador (una aplicación con sesiones de audio).</summary>
 public sealed partial class AppRowViewModel : InteractiveViewModel

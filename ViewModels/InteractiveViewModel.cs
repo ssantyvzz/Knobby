@@ -1,7 +1,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace VolumeControl.ViewModels;
+namespace Knobby.ViewModels;
 
 /// <summary>
 /// Marca cuándo el usuario está usando un slider (arrastre o rueda).

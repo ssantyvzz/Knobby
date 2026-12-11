@@ -5,10 +5,10 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
-using VolumeControl.Services;
-using VolumeControl.ViewModels;
+using Knobby.Services;
+using Knobby.ViewModels;
 
-namespace VolumeControl;
+namespace Knobby;
 
 /// <summary>Solo comportamiento de la ventana: posición, fundido, foco, bandeja y atajo.</summary>
 public partial class MainWindow : Window

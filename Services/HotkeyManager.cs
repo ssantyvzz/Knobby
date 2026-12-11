@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Interop;
 
-namespace VolumeControl.Services;
+namespace Knobby.Services;
 
 public static class HotkeyParser
 {
@@ -70,7 +70,7 @@ public sealed class HotkeyManager : IDisposable
             if (_source is null)
             {
                 // Ventana de solo mensajes: recibe WM_HOTKEY en el hilo de la UI
-                _source = new HwndSource(new HwndSourceParameters("ControlVolumenHotkeys") { ParentWindow = HWND_MESSAGE });
+                _source = new HwndSource(new HwndSourceParameters("KnobbyHotkeys") { ParentWindow = HWND_MESSAGE });
                 _source.AddHook(WndProc);
             }
             int id = _nextId++;
