@@ -1,0 +1,142 @@
+<Window x:Class="VolumeControl.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VolumeControl"
+        Title="Control de Volumen" Width="360" Height="600" MinWidth="360" MaxWidth="360" MinHeight="420"
+        WindowStartupLocation="Manual" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera: dispositivo de salida + ayuda -->
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox Height="32" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"/>
+            <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE897;" Margin="6,0,0,0"
+                    ToolTip="Ayuda y atajos" Command="{Binding ToggleHelpCommand}"/>
+        </Grid>
+
+        <Border Grid.Row="1" Margin="0,0,0,8" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsHelpVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <TextBlock Text="Atajos" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,2"/>
+                <TextBlock Text="{Binding HelpText}" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Volumen maestro: silencio, menos, slider, más y porcentaje -->
+        <Border Grid.Row="2" Margin="0,0,0,8" Padding="8,8,0,10" CornerRadius="8" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Button Width="38" Height="38" FontSize="18" Style="{StaticResource MuteButtonStyle}"
+                        Command="{Binding ToggleMuteCommand}" Content="{Binding MuteGlyph}"
+                        ToolTip="{Binding MuteTooltip}"/>
+                <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="30" Height="30"
+                        Content="&#xE738;" Margin="2,0,2,0" ToolTip="Bajar 10 %"
+                        Command="{Binding StepDownCommand}"/>
+                <Grid Grid.Column="2" Style="{StaticResource DimWhenMuted}">
+                    <Slider x:Name="MasterSlider" Minimum="0" Maximum="100" TickFrequency="1"
+                            IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                            Value="{Binding Volume, Mode=TwoWay}"/>
+                </Grid>
+                <Button Grid.Column="3" Style="{StaticResource IconButton}" Width="30" Height="30"
+                        Content="&#xE710;" Margin="2,0,0,0" ToolTip="Subir 10 %"
+                        Command="{Binding StepUpCommand}"/>
+                <TextBlock Grid.Column="4" Width="52" Margin="0,0,12,0" TextAlignment="Right"
+                           FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                           Style="{StaticResource StrikeWhenMuted}"
+                           Text="{Binding Volume, StringFormat={}{0}%}"/>
+                <ProgressBar Grid.Row="1" Grid.Column="2" Height="3" Margin="10,4,10,0"
+                             Minimum="0" Maximum="1" Foreground="#6ccb5f"
+                             Value="{Binding MeterLevel, Mode=OneWay}"/>
+            </Grid>
+        </Border>
+
+        <!-- Presets -->
+        <Grid Grid.Row="3" Margin="0,0,0,2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <ComboBox Height="32" HorizontalAlignment="Stretch" IsEditable="True" IsReadOnly="True"
+                      ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset}"
+                      Text="{Binding PresetText, Mode=OneWay}"/>
+            <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE74E;" Margin="6,0,0,0"
+                    ToolTip="Guardar el estado actual como preset" Command="{Binding SavePresetCommand}"/>
+            <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" Margin="2,0,0,0"
+                    ToolTip="Borrar el preset elegido" Command="{Binding DeletePresetCommand}"/>
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="2,4,0,0" FontSize="11"
+                       Text="{Binding StatusText}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+
+        <!-- Aplicaciones -->
+        <TextBlock Grid.Row="4" Text="Aplicaciones" FontWeight="SemiBold" FontSize="12" Margin="4,8,0,4"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <local:AppRowView/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Ninguna app está reproduciendo audio" Margin="0,24" FontSize="12"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Rows.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
