@@ -1,0 +1,64 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      APP: Knobby   # debe coincidir con <AssemblyName> del .csproj
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Calcular versión desde la etiqueta
+        id: ver
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      # - name: Pruebas
+      #   run: dotnet test -c Release -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Publicar (requiere el runtime de .NET)
+        run: >
+          dotnet publish -c Release -r win-x64 --self-contained false
+          -p:PublishSingleFile=true -p:PublishReadyToRun=true
+          -p:Version=${{ steps.ver.outputs.version }} -o out/fd
+
+      - name: Publicar (autocontenida, no requiere .NET)
+        run: >
+          dotnet publish -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:PublishReadyToRun=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:Version=${{ steps.ver.outputs.version }} -o out/sc
+
+      - name: Empaquetar y calcular hashes
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "out/fd/$env:APP.exe" -DestinationPath "dist/$env:APP-$v-win-x64.zip"
+          Compress-Archive -Path "out/sc/$env:APP.exe" -DestinationPath "dist/$env:APP-$v-win-x64-self-contained.zip"
+          Get-ChildItem dist/*.zip | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Set-Content dist/SHA256SUMS.txt
+
+      - name: Crear el release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $flags = @('--generate-notes', '--title', $tag)
+          if ($tag -match '-') { $flags += '--prerelease' }   # v1.0.0-beta.1 → pre-release
+          gh release create $tag dist/*.zip dist/SHA256SUMS.txt @flags
