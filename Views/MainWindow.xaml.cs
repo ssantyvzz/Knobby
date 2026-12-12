@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         Height = InitialHeight();
         Icon = IconFactory.MakeImageSource(IconFactory.Accent, 256);
         SliderHelpers.Attach(MasterSlider);
+        ApplyTheme(Prefs.Theme);
 
         // --- Bandeja y atajo ---
         _tray = new TrayService(() => vm.PresetNames);
@@ -48,9 +49,13 @@ public partial class MainWindow : Window
         };
 
         RegisterHotkeys();
-        vm.OsdRequested += _osd.ShowLevel;
+        vm.OsdRequested += (volume, muted) =>
+        {
+            if (Prefs.ShowOsd) _osd.ShowLevel(volume, muted);
+        };
 
         vm.AskPresetName = AskPresetName;
+        vm.ShowSettings = ShowSettings;
         IsVisibleChanged += (_, _) => vm.IsWindowVisible = IsVisible;
         instance?.Listen(() => Dispatcher.BeginInvoke(ShowWindow));
 
@@ -71,9 +76,48 @@ public partial class MainWindow : Window
         PlaceNearTray();
     }
 
+    // ---------- Configuración ----------
+    private UserPreferences Prefs => _settings.Data.Preferences;
+
+    private static void ApplyTheme(string theme) =>
+        Application.Current.ThemeMode = theme switch
+        {
+            "light" => ThemeMode.Light,
+            "dark" => ThemeMode.Dark,
+            _ => ThemeMode.System,
+        };
+
+    private void ShowSettings()
+    {
+        _suspendHide++; // el diálogo no debe provocar que la ventana se oculte
+        _hotkeys.Clear(); // si no, las combinaciones activas interceptarían la captura de teclas
+        try
+        {
+            var viewModel = new SettingsViewModel(Prefs.Clone(), Autostart.IsEnabled());
+            var dialog = new SettingsWindow(viewModel) { Owner = this };
+            if (dialog.ShowDialog() == true && viewModel.Result is { } prefs)
+            {
+                _settings.Data.Preferences = prefs;
+                _settings.Save();
+                if (viewModel.StartWithWindows != Autostart.IsEnabled())
+                    Autostart.SetEnabled(viewModel.StartWithWindows);
+                ApplyTheme(prefs.Theme);
+                _vm.OnPreferencesChanged();
+            }
+        }
+        catch (Exception ex) { Log.Error("Error en la ventana de configuración", ex); }
+        finally
+        {
+            RegisterHotkeys();
+            _suspendHide--;
+            _shownAt = Environment.TickCount64;
+        }
+    }
+
     // ---------- Atajos globales ----------
     private void RegisterHotkeys()
     {
+        _hotkeys.Clear(); // se vuelven a registrar con las preferencias actuales
         var help = new List<string>();
 
         void Add(string combo, string description, Action action, bool repeat = false)
@@ -85,10 +129,11 @@ public partial class MainWindow : Window
                 : $"{keys}: no disponible (la usa otra aplicación o no es válida)");
         }
 
-        Add(Config.HotkeyToggle, "mostrar u ocultar la ventana", ToggleWindow);
-        Add(Config.HotkeyVolumeUp, "subir el volumen", () => _vm.StepFromHotkey(Config.HotkeyStep), repeat: true);
-        Add(Config.HotkeyVolumeDown, "bajar el volumen", () => _vm.StepFromHotkey(-Config.HotkeyStep), repeat: true);
-        Add(Config.HotkeyMute, "silenciar o activar el sonido", _vm.ToggleMuteFromHotkey);
+        var prefs = Prefs;
+        Add(prefs.HotkeyToggle, "mostrar u ocultar la ventana", ToggleWindow);
+        Add(prefs.HotkeyVolumeUp, "subir el volumen", () => _vm.StepFromHotkey(Prefs.HotkeyStep), repeat: true);
+        Add(prefs.HotkeyVolumeDown, "bajar el volumen", () => _vm.StepFromHotkey(-Prefs.HotkeyStep), repeat: true);
+        Add(prefs.HotkeyMute, "silenciar o activar el sonido", _vm.ToggleMuteFromHotkey);
 
         _vm.HotkeyHelp = help;
     }
@@ -121,7 +166,7 @@ public partial class MainWindow : Window
             int height = (int)Math.Round(ActualHeight);
             bool dirty = height != _settings.Data.WindowHeight;
             _settings.Data.WindowHeight = height;
-            if (Config.RememberPosition)
+            if (Prefs.RememberPosition)
             {
                 _settings.Data.WindowPos = new[] { (int)Left, (int)Top };
                 dirty = true;
@@ -134,7 +179,7 @@ public partial class MainWindow : Window
     private void PlaceNearTray()
     {
         var area = SystemParameters.WorkArea; // en unidades independientes de DPI
-        if (Config.RememberPosition && _settings.Data.WindowPos is { Length: 2 } p
+        if (Prefs.RememberPosition && _settings.Data.WindowPos is { Length: 2 } p
             && p[0] >= area.Left && p[0] <= area.Right - 100 && p[1] >= area.Top && p[1] <= area.Bottom - 100)
         {
             Left = p[0]; Top = p[1];
@@ -218,7 +263,7 @@ public partial class MainWindow : Window
     protected override void OnDeactivated(EventArgs e)
     {
         base.OnDeactivated(e);
-        if (!Config.HideOnFocusLoss || _focusCheckPending || _suspendHide > 0 || !IsVisible) return;
+        if (!Prefs.HideOnFocusLoss || _focusCheckPending || _suspendHide > 0 || !IsVisible) return;
         if (Environment.TickCount64 - _shownAt < Config.FocusGraceMs) return; // el foco aún se asienta
         _focusCheckPending = true;
         _ = HideIfUnfocusedAsync();

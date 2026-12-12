@@ -100,6 +100,14 @@ public sealed class HotkeyManager : IDisposable
         return IntPtr.Zero;
     }
 
+    /// <summary>Quita todos los atajos registrados, pero mantiene la ventana de mensajes.</summary>
+    public void Clear()
+    {
+        if (_source is null) return;
+        foreach (var id in _actions.Keys) Native.UnregisterHotKey(_source.Handle, id);
+        _actions.Clear();
+    }
+
     public void Dispose()
     {
         if (_source is null) return;

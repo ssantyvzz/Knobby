@@ -19,13 +19,43 @@ public sealed class AppPreset
     [JsonPropertyName("apps")] public Dictionary<string, AppState> Apps { get; set; } = new();
 }
 
-/// <summary>Mismo formato JSON que la versión Python, así se conservan presets y favoritas.</summary>
+/// <summary>Preferencias editables desde la ventana de configuración.</summary>
+public sealed class UserPreferences
+{
+    [JsonPropertyName("hotkey_toggle")] public string HotkeyToggle { get; set; } = Config.HotkeyToggle;
+    [JsonPropertyName("hotkey_volume_up")] public string HotkeyVolumeUp { get; set; } = Config.HotkeyVolumeUp;
+    [JsonPropertyName("hotkey_volume_down")] public string HotkeyVolumeDown { get; set; } = Config.HotkeyVolumeDown;
+    [JsonPropertyName("hotkey_mute")] public string HotkeyMute { get; set; } = Config.HotkeyMute;
+    [JsonPropertyName("hotkey_step")] public int HotkeyStep { get; set; } = Config.HotkeyStep;
+    [JsonPropertyName("button_step")] public int ButtonStep { get; set; } = Config.Step;
+    [JsonPropertyName("hide_on_focus_loss")] public bool HideOnFocusLoss { get; set; } = Config.HideOnFocusLoss;
+    [JsonPropertyName("remember_position")] public bool RememberPosition { get; set; } = Config.RememberPosition;
+    [JsonPropertyName("show_osd")] public bool ShowOsd { get; set; } = true;
+    [JsonPropertyName("theme")] public string Theme { get; set; } = "system"; // system, light o dark
+
+    public UserPreferences Clone() => (UserPreferences)MemberwiseClone();
+
+    /// <summary>Corrige valores ausentes o fuera de rango (archivo editado a mano).</summary>
+    public void Normalize()
+    {
+        HotkeyToggle ??= "";
+        HotkeyVolumeUp ??= "";
+        HotkeyVolumeDown ??= "";
+        HotkeyMute ??= "";
+        HotkeyStep = Math.Clamp(HotkeyStep, 1, 20);
+        ButtonStep = Math.Clamp(ButtonStep, 1, 50);
+        Theme = Theme is "light" or "dark" ? Theme : "system";
+    }
+}
+
+/// <summary>Mismo formato JSON que la versión Python más la sección "preferences".</summary>
 public sealed class SettingsData
 {
     [JsonPropertyName("pinned")] public List<string> Pinned { get; set; } = new();
     [JsonPropertyName("presets")] public Dictionary<string, AppPreset> Presets { get; set; } = new();
     [JsonPropertyName("window_height")] public int? WindowHeight { get; set; }
     [JsonPropertyName("window_pos")] public int[]? WindowPos { get; set; }
+    [JsonPropertyName("preferences")] public UserPreferences Preferences { get; set; } = new();
 }
 
 public sealed class SettingsStore
@@ -55,6 +85,8 @@ public sealed class SettingsStore
         catch { /* sin archivo o dañado: valores por defecto */ }
         Data.Pinned ??= new();
         Data.Presets ??= new();
+        Data.Preferences ??= new();
+        Data.Preferences.Normalize();
     }
 
     public void Save()

@@ -64,6 +64,21 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     public Func<string?> AskPresetName { get; set; } = () => null;
     public event Action<string>? Notification;
     public event Action<int, bool>? OsdRequested; // volumen y silencio tras un atajo
+    public Action? ShowSettings { get; set; }      // la ventana abre el diálogo de configuración
+
+    private UserPreferences Prefs => _settings.Data.Preferences;
+    public string StepDownTooltip => $"Bajar {Prefs.ButtonStep} %";
+    public string StepUpTooltip => $"Subir {Prefs.ButtonStep} %";
+
+    /// <summary>Las preferencias cambiaron: se refrescan los textos que dependen de ellas.</summary>
+    public void OnPreferencesChanged()
+    {
+        OnPropertyChanged(nameof(StepDownTooltip));
+        OnPropertyChanged(nameof(StepUpTooltip));
+    }
+
+    [RelayCommand]
+    private void OpenSettings() => ShowSettings?.Invoke();
 
     internal MainViewModel(AudioController audio, SettingsStore settings, PresetService presets, IconProvider icons)
     {
@@ -137,10 +152,10 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void StepDown() => Volume = Math.Clamp(Volume - Config.Step, 0, 100);
+    private void StepDown() => Volume = Math.Clamp(Volume - Prefs.ButtonStep, 0, 100);
 
     [RelayCommand]
-    private void StepUp() => Volume = Math.Clamp(Volume + Config.Step, 0, 100);
+    private void StepUp() => Volume = Math.Clamp(Volume + Prefs.ButtonStep, 0, 100);
 
     [RelayCommand]
     private void ToggleMute()
