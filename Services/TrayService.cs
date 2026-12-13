@@ -22,7 +22,7 @@ public sealed class TrayService : IDisposable
         _menu.Opening += (_, _) => RebuildMenu(); // dinámico: se evalúa al abrir el menú
         _icon = new NotifyIcon
         {
-            Icon = IconFactory.MakeIcon(IconFactory.Accent),
+            Icon = IconFactory.MakeTrayIcon(),
             Text = Config.AppTitle,
             ContextMenuStrip = _menu,
             Visible = true,

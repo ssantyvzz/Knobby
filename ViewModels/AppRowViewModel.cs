@@ -15,6 +15,7 @@ public sealed partial class AppRowViewModel : InteractiveViewModel
     public string Name { get; }
     public ImageSource? Icon { get; }
     public bool HasIcon => Icon is not null;
+    public bool IsSystemSounds { get; }
     public Brush FallbackBrush { get; }
     public string FallbackText { get; }
     public FontFamily FallbackFont { get; }
@@ -50,20 +51,13 @@ public sealed partial class AppRowViewModel : InteractiveViewModel
         Name = group.Name;
         Icon = icon;
         _isPinned = pinned;
+        IsSystemSounds = group.Name == Config.SystemSoundsName;
 
         var brush = new SolidColorBrush(ColorUtil.FromName(group.Name));
         brush.Freeze();
         FallbackBrush = brush;
-        if (group.Name == Config.SystemSoundsName)
-        {
-            FallbackText = "\uE767";
-            FallbackFont = VolumeIcons.GlyphFont;
-        }
-        else
-        {
-            FallbackText = group.Name[..1].ToUpperInvariant();
-            FallbackFont = new FontFamily("Segoe UI");
-        }
+        FallbackText = group.Name[..1].ToUpperInvariant();
+        FallbackFont = new FontFamily("Segoe UI");
     }
 
     // El slider escribe aquí (binding TwoWay): cambio hecho por el usuario

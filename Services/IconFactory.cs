@@ -43,6 +43,42 @@ internal static class IconFactory
         return result;
     }
 
+    private static readonly Uri AppIconUri = new("pack://application:,,,/Assets/Knobby.ico");
+
+    /// <summary>Icono del archivo Assets/Knobby.ico; null si no se pudo cargar.</summary>
+    private static Icon? LoadAppIcon(System.Drawing.Size size)
+    {
+        try
+        {
+            var info = System.Windows.Application.GetResourceStream(AppIconUri);
+            if (info is null) return null;
+            using var stream = info.Stream;
+            return new Icon(stream, size); // elige el tamaño más cercano dentro del .ico
+        }
+        catch (Exception ex) { Log.Warn($"No se pudo cargar Assets/Knobby.ico: {ex.Message}"); return null; }
+    }
+
+    /// <summary>Icono de la bandeja: el del asset, o el dibujado si falta.</summary>
+    public static Icon MakeTrayIcon() =>
+        LoadAppIcon(System.Windows.Forms.SystemInformation.SmallIconSize)
+        ?? MakeIcon(Accent);
+
+    /// <summary>Icono de la ventana: el del asset, o el dibujado si falta.</summary>
+    public static ImageSource MakeWindowIcon()
+    {
+        try
+        {
+            var frame = BitmapFrame.Create(AppIconUri); // un .ico trae varios tamaños
+            frame.Freeze();
+            return frame;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"No se pudo cargar el icono de la ventana: {ex.Message}");
+            return MakeImageSource(Accent, 256);
+        }
+    }
+
     public static Icon MakeIcon(System.Windows.Media.Color accent, int size = 32)
     {
         using var bmp = Draw(accent, size);
