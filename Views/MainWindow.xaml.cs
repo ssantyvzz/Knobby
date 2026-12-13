@@ -33,7 +33,7 @@ public partial class MainWindow : Window
 
         Title = Config.AppTitle;
         Height = InitialHeight();
-        Icon = IconFactory.MakeImageSource(IconFactory.Accent, 256);
+        Icon = IconFactory.MakeWindowIcon();
         SliderHelpers.Attach(MasterSlider);
         ApplyTheme(Prefs.Theme);
 

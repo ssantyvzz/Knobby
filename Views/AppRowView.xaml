@@ -21,8 +21,9 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Icono de la app, o círculo de color con la inicial -->
+            <!-- Icono de la app, círculo de color con la inicial, o logo de ventana para "Sonidos del sistema" -->
             <Grid Grid.RowSpan="3" Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Center">
+                <!-- Círculo con inicial: oculto si hay icono real o si es la fila del sistema -->
                 <Grid>
                     <Grid.Style>
                         <Style TargetType="Grid">
@@ -30,16 +31,44 @@
                                 <DataTrigger Binding="{Binding HasIcon}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSystemSounds}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Grid.Style>
                     <Ellipse Fill="{Binding FallbackBrush}"/>
                     <TextBlock Text="{Binding FallbackText}" FontFamily="{Binding FallbackFont}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="White" FontSize="15" FontWeight="SemiBold"/>
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Foreground="White" FontSize="15" FontWeight="SemiBold"/>
                 </Grid>
+
+                <!-- Logo de ventana (4 cuadros): solo "Sonidos del sistema"; sigue el tema claro/oscuro -->
+                <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Viewbox.Style>
+                        <Style TargetType="Viewbox">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSystemSounds}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Viewbox.Style>
+                    <Canvas Width="20" Height="20">
+                        <Rectangle Canvas.Left="0"  Canvas.Top="0"  Width="9" Height="9" RadiusX="1" RadiusY="1"
+                                Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <Rectangle Canvas.Left="11" Canvas.Top="0"  Width="9" Height="9" RadiusX="1" RadiusY="1"
+                                Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <Rectangle Canvas.Left="0"  Canvas.Top="11" Width="9" Height="9" RadiusX="1" RadiusY="1"
+                                Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <Rectangle Canvas.Left="11" Canvas.Top="11" Width="9" Height="9" RadiusX="1" RadiusY="1"
+                                Fill="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    </Canvas>
+                </Viewbox>
+
                 <Image Source="{Binding Icon}" Stretch="Uniform"
-                       Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
+                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
             </Grid>
 
             <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"
