@@ -64,6 +64,17 @@ Errors and lifecycle events are logged to `%APPDATA%\Knobby\error.log`.
 Pushing a tag like `v1.0.0` builds the app on GitHub Actions and publishes a release
 with both variants and their checksums. Tags with a suffix (`v1.0.0-beta.1`) are marked as pre-releases.
 
+## Translations
+
+UI texts live in `Resources/Strings/<lang>.json` and are embedded in the executable.
+`en` is the reference: any missing key falls back to it. To add a language:
+
+1. Copy `Resources/Strings/en.json` to `Resources/Strings/<code>.json` and translate the values
+   (keep the keys and the `{0}` placeholders).
+2. Add the code to `Loc.Supported` in `Services/Loc.cs` and an entry to the language selector in `Views/SettingsWindow.xaml`.
+
+CI checks that every language file has the same keys and placeholders as the English one.
+
 ## License
 
 [MIT](LICENSE)
