@@ -13,6 +13,7 @@ Built with C# on .NET 10 (WPF, MVVM) and NAudio.
 - Presets: save the current volumes and apply them with one click (also from the tray menu)
 - Global hotkeys with an on-screen indicator (works while the window is hidden)
 - Follows the Windows light/dark theme and accent color
+- English and Spanish UI: follows the Windows language by default, or pick one in Settings
 - Single instance, optional start with Windows (starts hidden in the tray)
 
 ## Hotkeys
