@@ -45,7 +45,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     [ObservableProperty] private double _meterLevel;
     [ObservableProperty] private string? _selectedDevice;
     [ObservableProperty] private string? _selectedPreset;
-    [ObservableProperty] private string _presetText = Config.PresetEmpty;
+    [ObservableProperty] private string _presetText = Loc.Get("Preset_Empty");
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private string _trayTooltip = Config.AppTitle;
     [ObservableProperty] private bool _isHelpVisible;
@@ -56,19 +56,30 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     public ObservableCollection<AppRowViewModel> Rows { get; } = new();
 
     public string MuteGlyph => VolumeIcons.Symbol(Volume, IsMuted);
-    public string MuteTooltip => IsMuted ? "Activar sonido" : "Silenciar";
+    public string MuteTooltip => Loc.Get(IsMuted ? "Audio_Unmute" : "Audio_Mute");
 
     // ---------- Puntos de contacto con la ventana (sin referenciarla) ----------
     public bool IsWindowVisible { get; set; }
-    public IReadOnlyList<string> HotkeyHelp { get; set; } = Array.Empty<string>();
+
+    private IReadOnlyList<string> _hotkeyHelp = Array.Empty<string>();
+    public IReadOnlyList<string> HotkeyHelp
+    {
+        get => _hotkeyHelp;
+        set
+        {
+            _hotkeyHelp = value;
+            if (IsHelpVisible) HelpText = BuildHelpText(); // si la ayuda está abierta, se rehace el texto
+        }
+    }
+
     public Func<string?> AskPresetName { get; set; } = () => null;
     public event Action<string>? Notification;
     public event Action<int, bool>? OsdRequested; // volumen y silencio tras un atajo
     public Action? ShowSettings { get; set; }      // la ventana abre el diálogo de configuración
 
     private UserPreferences Prefs => _settings.Data.Preferences;
-    public string StepDownTooltip => $"Bajar {Prefs.ButtonStep} %";
-    public string StepUpTooltip => $"Subir {Prefs.ButtonStep} %";
+    public string StepDownTooltip => Loc.Format("Main_StepDown", Prefs.ButtonStep);
+    public string StepUpTooltip => Loc.Format("Main_StepUp", Prefs.ButtonStep);
 
     /// <summary>Las preferencias cambiaron: se refrescan los textos que dependen de ellas.</summary>
     public void OnPreferencesChanged()
@@ -90,6 +101,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
 
         _audio.MasterChanged += OnMasterChangedExternally;
         _audio.DevicesChanged += OnDevicesChangedExternally;
+        Loc.LanguageChanged += OnLanguageChanged;
 
         _masterTimer.Interval = TimeSpan.FromMilliseconds(Config.MasterSafetyPollMs);
         _masterTimer.Tick += (_, _) => PollMaster();
@@ -121,6 +133,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _flashTimer.Stop();
         _audio.MasterChanged -= OnMasterChangedExternally;
         _audio.DevicesChanged -= OnDevicesChangedExternally;
+        Loc.LanguageChanged -= OnLanguageChanged;
         _audio.Dispose();
     }
 
@@ -129,6 +142,21 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     {
         try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
         RefreshSessions();
+    }
+
+    // ---------- Idioma ----------
+    private void OnLanguageChanged()
+    {
+        OnPropertyChanged(nameof(MuteTooltip));
+        OnPropertyChanged(nameof(StepDownTooltip));
+        OnPropertyChanged(nameof(StepUpTooltip));
+        UpdateTrayTooltip();
+        RefreshPresetText();
+        try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
+        if (IsHelpVisible) HelpText = BuildHelpText();
+        _flashTimer.Stop();
+        StatusText = ""; // el aviso temporal estaba en el idioma anterior
+        foreach (var row in Rows) row.RefreshLanguage();
     }
 
     // ---------- Volumen maestro ----------
@@ -185,7 +213,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     }
 
     private void UpdateTrayTooltip() =>
-        TrayTooltip = IsMuted ? "Volumen: silenciado" : $"Volumen: {Volume}%";
+        TrayTooltip = IsMuted ? Loc.Get("Tray_Muted") : Loc.Format("Tray_Volume", Volume);
 
     // ---------- Eventos de Windows: llegan desde hilos de COM ----------
     // Solo se encola el trabajo en el hilo de la UI; los avisos repetidos se agrupan en uno.
@@ -281,7 +309,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _deviceMap = map;
 
         var labels = map.Keys.ToList();
-        if (labels.Count == 0) labels.Add(Config.DefaultDeviceLabel);
+        if (labels.Count == 0) labels.Add(Loc.Get("Device_Default"));
 
         _refreshingDevices = true;
         try
@@ -292,7 +320,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
                 Devices.Clear();
                 foreach (var l in labels) Devices.Add(l);
             }
-            SelectedDevice = map.FirstOrDefault(kv => kv.Value == _selectedId).Key ?? Config.DefaultDeviceLabel;
+            SelectedDevice = map.FirstOrDefault(kv => kv.Value == _selectedId).Key ?? Loc.Get("Device_Default");
         }
         finally { _refreshingDevices = false; }
     }
@@ -305,12 +333,12 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
 
         if (_audio.SetDefaultDevice(id))
         {
-            Flash($"Salida de audio: {value}");
+            Flash(Loc.Format("Device_Switched", value));
             RefreshSessions(); // detecta el cambio y recarga maestro y apps
         }
         else
         {
-            Flash("No se pudo cambiar el dispositivo de salida");
+            Flash(Loc.Get("Device_SwitchFailed"));
             RefreshDevices();
         }
     }
@@ -403,7 +431,13 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         PresetNames.Clear();
         foreach (var n in names) PresetNames.Add(n);
 
-        PresetText = _currentPreset ?? (names.Count > 0 ? Config.PresetPlaceholder : Config.PresetEmpty);
+        RefreshPresetText();
+    }
+
+    private void RefreshPresetText()
+    {
+        var names = _presets.Names();
+        PresetText = _currentPreset ?? (names.Count > 0 ? Loc.Get("Preset_Placeholder") : Loc.Get("Preset_Empty"));
         UpdatePresetBadge();
     }
 
@@ -415,7 +449,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         if (preset is null) return;
         PresetText = _presets.Matches(preset, Volume, _rowMap)
             ? _currentPreset
-            : $"{_currentPreset} (modificado)";
+            : Loc.Format("Preset_Modified", _currentPreset);
     }
 
     // El usuario eligió un preset en el desplegable
@@ -432,7 +466,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     private string ApplyPreset(string name)
     {
         var preset = _presets.Get(name);
-        if (preset is null) return $"No se pudo aplicar “{name}”";
+        if (preset is null) return Loc.Format("Preset_ApplyFailed", name);
         _currentPreset = name;
         var missing = new List<string>();
         try
@@ -449,11 +483,12 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         catch (Exception ex)
         {
             Log.Error($"Error al aplicar el preset {name}", ex);
-            return $"No se pudo aplicar “{name}”";
+            return Loc.Format("Preset_ApplyFailed", name);
         }
-        string text = $"Preset “{name}” aplicado";
+        string text = Loc.Format("Preset_Applied", name);
         if (missing.Count > 0)
-            text += " · no abiertas: " + string.Join(", ", missing.Take(3)) + (missing.Count > 3 ? "…" : "");
+            text += " " + Loc.Format("Preset_NotOpen",
+                string.Join(", ", missing.Take(3)) + (missing.Count > 3 ? "…" : ""));
         UpdatePresetBadge();
         return text;
     }
@@ -475,23 +510,23 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
 
         AppPreset preset;
         try { preset = _presets.Capture(_audio.GetVolume(), Rows); }
-        catch { Flash("No se pudo leer el volumen actual"); return; }
+        catch { Flash(Loc.Get("Preset_ReadFailed")); return; }
 
         _presets.Save(name, preset);
         _currentPreset = name;
         RefreshPresets();
-        Flash($"Preset “{name}” guardado ({preset.Apps.Count} apps)");
+        Flash(Loc.Format("Preset_Saved", name, preset.Apps.Count));
     }
 
     [RelayCommand]
     private void DeletePreset()
     {
-        if (_currentPreset is null) { Flash("Elige primero el preset que quieres borrar"); return; }
+        if (_currentPreset is null) { Flash(Loc.Get("Preset_ChooseToDelete")); return; }
         string name = _currentPreset;
         _presets.Delete(name);
         _currentPreset = null;
         RefreshPresets();
-        Flash($"Preset “{name}” borrado");
+        Flash(Loc.Format("Preset_Deleted", name));
     }
 
     // ---------- Ayuda ----------
@@ -506,14 +541,14 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     {
         var lines = new List<string>
         {
-            "Selector de arriba: cambia la salida de audio predeterminada de Windows",
-            "Doble clic en un slider: vuelve a 100 %",
-            "Rueda del mouse sobre un slider: ±2 (con Shift: ±1)",
-            "Estrella de una app: la fija arriba de la lista",
-            "Presets: guardan los volúmenes actuales y se aplican con un clic",
+            Loc.Get("Help_Device"),
+            Loc.Get("Help_DoubleClick"),
+            Loc.Get("Help_Wheel"),
+            Loc.Get("Help_Star"),
+            Loc.Get("Help_Presets"),
         };
         lines.AddRange(HotkeyHelp);
-        lines.Add("Clic derecho en el icono de la bandeja: presets e inicio con Windows");
+        lines.Add(Loc.Get("Help_Tray"));
         return string.Join("\n", lines.Select(l => "•  " + l));
     }
 }

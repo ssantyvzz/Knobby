@@ -39,8 +39,8 @@
                     </Grid.Style>
                     <Ellipse Fill="{Binding FallbackBrush}"/>
                     <TextBlock Text="{Binding FallbackText}" FontFamily="{Binding FallbackFont}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Foreground="White" FontSize="15" FontWeight="SemiBold"/>
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="White" FontSize="15" FontWeight="SemiBold"/>
                 </Grid>
 
                 <!-- Logo de ventana (4 cuadros): solo "Sonidos del sistema"; sigue el tema claro/oscuro -->
@@ -68,7 +68,7 @@
                 </Viewbox>
 
                 <Image Source="{Binding Icon}" Stretch="Uniform"
-                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
+                       Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
             </Grid>
 
             <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"

@@ -29,12 +29,10 @@ public static class Config
     public const double MarginX = 12, MarginY = 48; // respecto al borde del área de trabajo
     public const bool RememberPosition = false;
 
+    // Identificador interno (se guarda en presets y favoritas): NO traducir. El texto visible sale de Loc.
     public const string SystemSoundsName = "Sonidos del sistema";
-    public const string PresetPlaceholder = "Elegir preset…";
-    public const string PresetEmpty = "Sin presets guardados";
     public const int PresetNameMax = 30;
     public const int FlashMs = 4000;
-    public const string DefaultDeviceLabel = "Dispositivo de salida";
 
     // Atajos globales ("" para desactivar uno). Modificadores: ctrl, alt, shift, win.
     public const string HotkeyToggle = "ctrl+alt+v";        // mostrar u ocultar la ventana

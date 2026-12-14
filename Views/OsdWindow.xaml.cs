@@ -42,7 +42,7 @@ public partial class OsdWindow : Window
         int fill = muted ? 0 : Math.Clamp(volume, 0, 100);
         FillColumn.Width = new GridLength(fill, GridUnitType.Star);
         RestColumn.Width = new GridLength(100 - fill, GridUnitType.Star);
-        PercentText.Text = muted ? "Mute" : $"{volume}%";
+        PercentText.Text = muted ? Loc.Get("Osd_Muted") : $"{volume}%";
 
         _timer.Stop();
         _generation++;

@@ -22,7 +22,7 @@ public sealed class TrayService : IDisposable
         _menu.Opening += (_, _) => RebuildMenu(); // dinámico: se evalúa al abrir el menú
         _icon = new NotifyIcon
         {
-            Icon = IconFactory.MakeTrayIcon(),
+            Icon = IconFactory.MakeIcon(IconFactory.Accent),
             Text = Config.AppTitle,
             ContextMenuStrip = _menu,
             Visible = true,
@@ -37,7 +37,7 @@ public sealed class TrayService : IDisposable
     {
         _menu.Items.Clear();
 
-        var toggle = new ToolStripMenuItem("Mostrar / ocultar") { Font = new Font(_menu.Font, FontStyle.Bold) };
+        var toggle = new ToolStripMenuItem(Loc.Get("Tray_Toggle")) { Font = new Font(_menu.Font, FontStyle.Bold) };
         toggle.Click += (_, _) => ToggleRequested?.Invoke();
         _menu.Items.Add(toggle);
 
@@ -46,7 +46,7 @@ public sealed class TrayService : IDisposable
         if (names.Count > 0)
         {
             _menu.Items.Add(new ToolStripSeparator());
-            var presets = new ToolStripMenuItem("Presets");
+            var presets = new ToolStripMenuItem(Loc.Get("Tray_Presets"));
             foreach (var name in names)
             {
                 var item = new ToolStripMenuItem(name);
@@ -58,11 +58,11 @@ public sealed class TrayService : IDisposable
         }
 
         _menu.Items.Add(new ToolStripSeparator());
-        var auto = new ToolStripMenuItem("Iniciar con Windows") { Checked = Autostart.IsEnabled(), CheckOnClick = false };
+        var auto = new ToolStripMenuItem(Loc.Get("Common_Autostart")) { Checked = Autostart.IsEnabled(), CheckOnClick = false };
         auto.Click += (_, _) => Autostart.SetEnabled(!Autostart.IsEnabled());
         _menu.Items.Add(auto);
 
-        var quit = new ToolStripMenuItem("Salir");
+        var quit = new ToolStripMenuItem(Loc.Get("Tray_Quit"));
         quit.Click += (_, _) => QuitRequested?.Invoke();
         _menu.Items.Add(quit);
     }

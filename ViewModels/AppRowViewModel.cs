@@ -37,10 +37,12 @@ public sealed partial class AppRowViewModel : InteractiveViewModel
     [ObservableProperty]
     private double _meterLevel;
 
+    /// <summary>Texto visible: "Sonidos del sistema" se traduce; el resto usa el nombre del proceso.</summary>
+    public string DisplayName => Name == Config.SystemSoundsName ? Loc.Get("App_SystemSounds") : Name;
     public string MuteGlyph => VolumeIcons.Symbol(Volume, IsMuted);
-    public string MuteTooltip => IsMuted ? "Activar sonido" : "Silenciar";
+    public string MuteTooltip => Loc.Get(IsMuted ? "Audio_Unmute" : "Audio_Mute");
     public string PinGlyph => IsPinned ? "\uE735" : "\uE734";
-    public string PinTooltip => IsPinned ? "Quitar de favoritas" : "Fijar arriba";
+    public string PinTooltip => Loc.Get(IsPinned ? "App_Unpin" : "App_Pin");
 
     public event Action? StateChanged;
     public event Action<AppRowViewModel>? PinToggled;
@@ -56,8 +58,8 @@ public sealed partial class AppRowViewModel : InteractiveViewModel
         var brush = new SolidColorBrush(ColorUtil.FromName(group.Name));
         brush.Freeze();
         FallbackBrush = brush;
-        FallbackText = group.Name[..1].ToUpperInvariant();
-        FallbackFont = new FontFamily("Segoe UI");
+            FallbackText = group.Name[..1].ToUpperInvariant();
+            FallbackFont = new FontFamily("Segoe UI");
     }
 
     // El slider escribe aquí (binding TwoWay): cambio hecho por el usuario
@@ -109,6 +111,14 @@ public sealed partial class AppRowViewModel : InteractiveViewModel
         _syncing = true;
         try { Volume = volume; IsMuted = muted; }
         finally { _syncing = false; }
+    }
+
+    /// <summary>El idioma cambió: se refrescan los textos de la fila.</summary>
+    public void RefreshLanguage()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(MuteTooltip));
+        OnPropertyChanged(nameof(PinTooltip));
     }
 
     [RelayCommand]

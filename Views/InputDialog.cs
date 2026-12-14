@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Knobby.Services;
 
 namespace Knobby;
 
@@ -19,9 +20,9 @@ internal sealed class InputDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _box.MaxLength = maxLength;
 
-        var ok = new Button { Content = "Guardar", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = Loc.Get("Common_Save"), IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
         ok.Click += (_, _) => { Result = _box.Text.Trim(); DialogResult = true; };
-        var cancel = new Button { Content = "Cancelar", IsCancel = true, MinWidth = 80 };
+        var cancel = new Button { Content = Loc.Get("Common_Cancel"), IsCancel = true, MinWidth = 80 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);

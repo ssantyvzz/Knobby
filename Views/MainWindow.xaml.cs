@@ -99,6 +99,7 @@ public partial class MainWindow : Window
             {
                 _settings.Data.Preferences = prefs;
                 _settings.Save();
+                Loc.SetLanguage(prefs.Language); // se aplica al instante, sin reiniciar
                 if (viewModel.StartWithWindows != Autostart.IsEnabled())
                     Autostart.SetEnabled(viewModel.StartWithWindows);
                 ApplyTheme(prefs.Theme);
@@ -108,7 +109,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { Log.Error("Error en la ventana de configuración", ex); }
         finally
         {
-            RegisterHotkeys();
+            RegisterHotkeys(); // también rehace la ayuda con el idioma actual
             _suspendHide--;
             _shownAt = Environment.TickCount64;
         }
@@ -120,20 +121,20 @@ public partial class MainWindow : Window
         _hotkeys.Clear(); // se vuelven a registrar con las preferencias actuales
         var help = new List<string>();
 
-        void Add(string combo, string description, Action action, bool repeat = false)
+        void Add(string combo, string descriptionKey, Action action, bool repeat = false)
         {
             if (string.IsNullOrWhiteSpace(combo)) return;
             string keys = string.Join("+", combo.Split('+').Select(k => char.ToUpper(k.Trim()[0]) + k.Trim()[1..]));
             help.Add(_hotkeys.Register(combo, action, repeat)
-                ? $"{keys}: {description}"
-                : $"{keys}: no disponible (la usa otra aplicación o no es válida)");
+                ? $"{keys}: {Loc.Get(descriptionKey)}"
+                : $"{keys}: {Loc.Get("Hotkey_Unavailable")}");
         }
 
         var prefs = Prefs;
-        Add(prefs.HotkeyToggle, "mostrar u ocultar la ventana", ToggleWindow);
-        Add(prefs.HotkeyVolumeUp, "subir el volumen", () => _vm.StepFromHotkey(Prefs.HotkeyStep), repeat: true);
-        Add(prefs.HotkeyVolumeDown, "bajar el volumen", () => _vm.StepFromHotkey(-Prefs.HotkeyStep), repeat: true);
-        Add(prefs.HotkeyMute, "silenciar o activar el sonido", _vm.ToggleMuteFromHotkey);
+        Add(prefs.HotkeyToggle, "Hotkey_ToggleDesc", ToggleWindow);
+        Add(prefs.HotkeyVolumeUp, "Hotkey_UpDesc", () => _vm.StepFromHotkey(Prefs.HotkeyStep), repeat: true);
+        Add(prefs.HotkeyVolumeDown, "Hotkey_DownDesc", () => _vm.StepFromHotkey(-Prefs.HotkeyStep), repeat: true);
+        Add(prefs.HotkeyMute, "Hotkey_MuteDesc", _vm.ToggleMuteFromHotkey);
 
         _vm.HotkeyHelp = help;
     }
@@ -249,7 +250,7 @@ public partial class MainWindow : Window
         _suspendHide++; // el diálogo no debe provocar que la ventana se oculte
         try
         {
-            var dialog = new InputDialog(this, "Guardar preset", "Nombre del preset:", Config.PresetNameMax);
+            var dialog = new InputDialog(this, Loc.Get("Preset_SaveTitle"), Loc.Get("Preset_NamePrompt"), Config.PresetNameMax);
             return dialog.ShowDialog() == true ? dialog.Result : null;
         }
         finally
