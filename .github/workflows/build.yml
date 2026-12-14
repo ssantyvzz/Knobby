@@ -12,6 +12,30 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Check language files
+        shell: pwsh
+        run: |
+          $dir = 'Resources/Strings'
+          $files = Get-ChildItem $dir -Filter '*.json'
+          $tables = @{}
+          foreach ($f in $files) {
+            $tables[$f.Name] = Get-Content $f.FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+          }
+          $ref = $tables['en.json']
+          $failed = $false
+          foreach ($name in $tables.Keys) {
+            $t = $tables[$name]
+            foreach ($k in $ref.Keys) {
+              if (-not $t.ContainsKey($k)) { Write-Host "::error::$name: missing key $k"; $failed = $true; continue }
+              $a = ([regex]::Matches($ref[$k], '\{\d+\}') | ForEach-Object Value | Sort-Object) -join ','
+              $b = ([regex]::Matches($t[$k],   '\{\d+\}') | ForEach-Object Value | Sort-Object) -join ','
+              if ($a -ne $b) { Write-Host "::error::$name: placeholders differ in $k"; $failed = $true }
+            }
+            foreach ($k in $t.Keys) {
+              if (-not $ref.ContainsKey($k)) { Write-Host "::error::$name: extra key $k (not in en.json)"; $failed = $true }
+            }
+          }
+          if ($failed) { exit 1 }
       - run: dotnet build -c Release
       # Cuando existan pruebas unitarias:
       # - run: dotnet test -c Release --no-build
