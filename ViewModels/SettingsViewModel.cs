@@ -19,7 +19,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _rememberPosition;
     [ObservableProperty] private bool _showOsd;
     [ObservableProperty] private bool _startWithWindows;
-    [ObservableProperty] private int _selectedThemeIndex; // 0 sistema, 1 claro, 2 oscuro
+    [ObservableProperty] private int _selectedThemeIndex;    // 0 sistema, 1 claro, 2 oscuro
+    [ObservableProperty] private int _selectedLanguageIndex; // 0 sistema, 1 inglés, 2 español
     [ObservableProperty] private string _errorText = "";
 
     /// <summary>Preferencias resultantes (solo tras Guardar).</summary>
@@ -46,6 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         RememberPosition = p.RememberPosition;
         ShowOsd = p.ShowOsd;
         SelectedThemeIndex = p.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
+        SelectedLanguageIndex = p.Language switch { "en" => 1, "es" => 2, _ => 0 };
         ErrorText = "";
     }
 
@@ -63,6 +65,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             RememberPosition = RememberPosition,
             ShowOsd = ShowOsd,
             Theme = SelectedThemeIndex switch { 1 => "light", 2 => "dark", _ => "system" },
+            Language = SelectedLanguageIndex switch { 1 => "en", 2 => "es", _ => "system" },
         };
         p.Normalize();
         return p;
@@ -86,12 +89,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         var parsed = combos.Select(HotkeyParser.Parse).ToList();
         if (parsed.Any(p => p is null))
         {
-            ErrorText = "Hay un atajo no válido. Debe incluir Ctrl, Alt, Shift o Win.";
+            ErrorText = Loc.Get("Settings_ErrInvalid");
             return;
         }
         if (parsed.Distinct().Count() != parsed.Count)
         {
-            ErrorText = "Hay atajos repetidos: cada acción necesita una combinación distinta.";
+            ErrorText = Loc.Get("Settings_ErrDuplicate");
             return;
         }
 

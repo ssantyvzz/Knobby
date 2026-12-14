@@ -44,6 +44,7 @@ public partial class App : System.Windows.Application
         {
             // Raíz de composición: aquí se crean y conectan las piezas
             var settings = new SettingsStore();
+            Loc.SetLanguage(settings.Data.Preferences.Language); // antes de crear ninguna vista
             var audio = new AudioController();
             var viewModel = new MainViewModel(audio, settings, new PresetService(settings), new IconProvider());
             var window = new MainWindow(viewModel, settings, _instance);
@@ -54,7 +55,7 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             Log.Error("La aplicación no pudo iniciar", ex);
-            MessageBox.Show($"No se pudo iniciar la aplicación:\n{ex.Message}", Config.AppTitle,
+            MessageBox.Show(Loc.Format("App_StartFailed", ex.Message), Config.AppTitle,
                 MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }

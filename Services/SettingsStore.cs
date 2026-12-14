@@ -32,6 +32,7 @@ public sealed class UserPreferences
     [JsonPropertyName("remember_position")] public bool RememberPosition { get; set; } = Config.RememberPosition;
     [JsonPropertyName("show_osd")] public bool ShowOsd { get; set; } = true;
     [JsonPropertyName("theme")] public string Theme { get; set; } = "system"; // system, light o dark
+    [JsonPropertyName("language")] public string Language { get; set; } = "system"; // system, en o es
 
     public UserPreferences Clone() => (UserPreferences)MemberwiseClone();
 
@@ -45,6 +46,7 @@ public sealed class UserPreferences
         HotkeyStep = Math.Clamp(HotkeyStep, 1, 20);
         ButtonStep = Math.Clamp(ButtonStep, 1, 50);
         Theme = Theme is "light" or "dark" ? Theme : "system";
+        Language = Language is "en" or "es" ? Language : "system";
     }
 }
 
