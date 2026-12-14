@@ -1,12 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text.Json;
 
 namespace Knobby.Services;
 
-/// <summary>Localización: idioma actual, detección del sistema y búsqueda de textos (en / es).</summary>
+/// <summary>
+/// Localización: idioma actual, detección del sistema y búsqueda de textos.
+/// Los textos viven en Resources/Strings/{idioma}.json, embebidos en el ensamblado.
+/// </summary>
 public sealed class Loc : INotifyPropertyChanged
 {
+    /// <summary>Idioma de respaldo: si falta una clave en otro idioma, se usa este.</summary>
+    private const string Fallback = "en";
+
+    /// <summary>Idiomas con archivo de textos. Para añadir uno: Resources/Strings/xx.json y esta lista.</summary>
+    public static readonly string[] Supported = { "en", "es" };
+
+    private static readonly Dictionary<string, Dictionary<string, string>> Tables = LoadAll();
+
     public static Loc Instance { get; } = new();
 
     /// <summary>Idioma efectivo ("en" o "es").</summary>
@@ -21,15 +36,15 @@ public sealed class Loc : INotifyPropertyChanged
     {
         try
         {
-            return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("es", StringComparison.OrdinalIgnoreCase)
-                ? "es" : "en";
+            string code = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+            return Array.IndexOf(Supported, code) >= 0 ? code : Fallback;
         }
-        catch { return "en"; }
+        catch { return Fallback; }
     }
 
-    /// <summary>"en" / "es" se respetan; cualquier otro valor ("system") se detecta del sistema.</summary>
+    /// <summary>Un idioma con archivo se respeta; cualquier otro valor ("system") se detecta del sistema.</summary>
     public static string Resolve(string? preference) =>
-        preference is "en" or "es" ? preference : DetectSystemLanguage();
+        preference is not null && Array.IndexOf(Supported, preference) >= 0 ? preference : DetectSystemLanguage();
 
     public static void SetLanguage(string? preference)
     {
@@ -42,8 +57,8 @@ public sealed class Loc : INotifyPropertyChanged
 
     public static string Get(string key)
     {
-        var table = Current == "es" ? Strings.Es : Strings.En;
-        if (table.TryGetValue(key, out var text) || Strings.En.TryGetValue(key, out text)) return text;
+        if (Tables.TryGetValue(Current, out var table) && table.TryGetValue(key, out var text)) return text;
+        if (Tables.TryGetValue(Fallback, out var fallback) && fallback.TryGetValue(key, out text)) return text;
         return key; // clave desconocida: se nota a simple vista
     }
 
@@ -56,4 +71,32 @@ public sealed class Loc : INotifyPropertyChanged
 
     /// <summary>Indexador para los bindings de XAML: {Binding [Clave], Source=...}.</summary>
     public string this[string key] => Get(key);
+
+    // ---------- Carga de los recursos embebidos ----------
+    private static Dictionary<string, Dictionary<string, string>> LoadAll()
+    {
+        var tables = new Dictionary<string, Dictionary<string, string>>();
+        foreach (var language in Supported) tables[language] = Load(language);
+        return tables;
+    }
+
+    private static Dictionary<string, string> Load(string language)
+    {
+        string resource = $"Knobby.Resources.Strings.{language}.json"; // LogicalName definido en el .csproj
+        try
+        {
+            using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
+            if (stream is null)
+            {
+                Log.Error($"Falta el recurso de idioma {resource}");
+                return new();
+            }
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"No se pudo cargar el idioma {language}", ex);
+            return new();
+        }
+    }
 }

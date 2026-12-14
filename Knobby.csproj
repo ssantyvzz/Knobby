@@ -23,5 +23,12 @@
     <Resource Include="Assets\Knobby.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Textos de la interfaz: se leen con Loc (Knobby.Resources.Strings.xx.json).
+         Los archivos se llaman xx.json (sin punto antes de la extensión) y WithCulture="false":
+         si no, MSBuild los trataría como recursos de cultura y los sacaría a un ensamblado satélite. -->
+    <EmbeddedResource Include="Resources\Strings\*.json" WithCulture="false" LogicalName="Knobby.Resources.Strings.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>  
 	
