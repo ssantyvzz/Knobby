@@ -362,7 +362,9 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
+# ---------- Knobby ----------
+# EN: Editor settings and source artwork (only Assets/Knobby.ico is tracked).
+# ES: Configuración del editor y arte fuente (solo se versiona Assets/Knobby.ico).
 .vscode/
-
 Assets/*.png
 Assets/*.svg
