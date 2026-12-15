@@ -166,8 +166,7 @@ When you add or change a text, update **every** language file in the same PR.
 
 - `main` is the integration branch; CI runs on pushes to `main` and on every pull request.
 - Work on a topic branch created from `main`, for example `feat/osd-position`, `fix/tray-duplicate-window` or `docs/contributing`.
-- Commit messages follow Conventional Commits. The full rules are in
-  [`gu_a_de_reglas_para_commits.md`](gu_a_de_reglas_para_commits.md). Summary:
+- Commit messages follow Conventional Commits. Summary:
 
 ```text
 <type>[optional scope]: <short description>
