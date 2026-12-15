@@ -17,7 +17,8 @@
             <TextBlock x:Name="GlyphText" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26"
                        Foreground="White" VerticalAlignment="Center"/>
 
-            <!-- Pista y relleno: dos columnas proporcionales, sin medir anchos -->
+            <!-- Track and fill: two proportional columns, no width measuring.
+                 Pista y relleno: dos columnas proporcionales, sin medir anchos. -->
             <Border Grid.Column="1" Height="6" CornerRadius="3" Background="#44FFFFFF" VerticalAlignment="Center">
                 <Grid>
                     <Grid.ColumnDefinitions>
