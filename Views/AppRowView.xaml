@@ -21,9 +21,11 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Icono de la app, círculo de color con la inicial, o logo de ventana para "Sonidos del sistema" -->
+            <!-- App icon, colored circle with the initial, or window logo for "System sounds".
+                 Icono de la app, círculo de color con la inicial, o logo de ventana para "Sonidos del sistema". -->
             <Grid Grid.RowSpan="3" Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Center">
-                <!-- Círculo con inicial: oculto si hay icono real o si es la fila del sistema -->
+                <!-- Circle with initial: hidden when there is a real icon or for the system row.
+                     Círculo con inicial: oculto si hay icono real o si es la fila del sistema. -->
                 <Grid>
                     <Grid.Style>
                         <Style TargetType="Grid">
@@ -43,7 +45,8 @@
                                Foreground="White" FontSize="15" FontWeight="SemiBold"/>
                 </Grid>
 
-                <!-- Logo de ventana (4 cuadros): solo "Sonidos del sistema"; sigue el tema claro/oscuro -->
+                <!-- Window logo (4 squares): "System sounds" only; follows the light/dark theme.
+                     Logo de ventana (4 cuadros): solo "Sonidos del sistema"; sigue el tema claro/oscuro. -->
                 <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Viewbox.Style>
                         <Style TargetType="Viewbox">
@@ -71,14 +74,17 @@
                        Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"/>
             </Grid>
 
-            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"
+            <!-- DisplayName (not Name): "System sounds" is translated, other apps show the process name.
+                 DisplayName (no Name): "Sonidos del sistema" se traduce, el resto muestra el nombre del proceso. -->
+            <TextBlock Grid.Column="1" Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"/>
             <TextBlock Grid.Column="2" Width="40" TextAlignment="Right" FontSize="12" VerticalAlignment="Center"
                        Style="{StaticResource StrikeWhenMuted}"
                        Text="{Binding Volume, StringFormat={}{0}%}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
 
-            <!-- Estrella: solo visible al pasar el mouse o si ya es favorita -->
+            <!-- Star: visible only on mouse over or when already a favorite.
+                 Estrella: solo visible al pasar el mouse o si ya es favorita. -->
             <Button Grid.Column="3" Width="26" Height="26" FontSize="13" Margin="2,0,0,0"
                     Command="{Binding TogglePinCommand}" Content="{Binding PinGlyph}"
                     ToolTip="{Binding PinTooltip}">
