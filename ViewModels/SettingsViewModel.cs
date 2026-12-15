@@ -6,7 +6,10 @@ using Knobby.Services;
 
 namespace Knobby.ViewModels;
 
-/// <summary>Edita una copia de las preferencias; solo se aplican al pulsar Guardar.</summary>
+/// <summary>
+/// EN: Edits a copy of the preferences; they are only applied when Save is pressed.
+/// ES: Edita una copia de las preferencias; solo se aplican al pulsar Guardar.
+/// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     [ObservableProperty] private string _hotkeyToggle = "";
@@ -19,14 +22,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _rememberPosition;
     [ObservableProperty] private bool _showOsd;
     [ObservableProperty] private bool _startWithWindows;
-    [ObservableProperty] private int _selectedThemeIndex;    // 0 sistema, 1 claro, 2 oscuro
-    [ObservableProperty] private int _selectedLanguageIndex; // 0 sistema, 1 inglés, 2 español
+    [ObservableProperty] private int _selectedThemeIndex;    // 0 system/sistema, 1 light/claro, 2 dark/oscuro
+    [ObservableProperty] private int _selectedLanguageIndex; // 0 system/sistema, 1 English, 2 Español
     [ObservableProperty] private string _errorText = "";
 
-    /// <summary>Preferencias resultantes (solo tras Guardar).</summary>
+    /// <summary>EN: Resulting preferences (only after Save). ES: Preferencias resultantes (solo tras Guardar).</summary>
     public UserPreferences? Result { get; private set; }
 
-    /// <summary>Se pide cerrar la ventana: true = guardado, false = cancelado.</summary>
+    /// <summary>EN: Asks the window to close: true = saved, false = cancelled. ES: Pide cerrar la ventana: true = guardado, false = cancelado.</summary>
     public event Action<bool>? CloseRequested;
 
     public SettingsViewModel(UserPreferences current, bool startWithWindows)
@@ -35,6 +38,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         StartWithWindows = startWithWindows;
     }
 
+    /// <summary>EN: Copies preferences into the editable fields. ES: Copia las preferencias a los campos editables.</summary>
     private void Load(UserPreferences p)
     {
         HotkeyToggle = p.HotkeyToggle;
@@ -51,6 +55,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ErrorText = "";
     }
 
+    /// <summary>EN: Builds a normalized preferences object from the editable fields. ES: Construye unas preferencias normalizadas a partir de los campos editables.</summary>
     private UserPreferences ToPreferences()
     {
         var p = new UserPreferences
@@ -71,10 +76,28 @@ public sealed partial class SettingsViewModel : ObservableObject
         return p;
     }
 
+    /// <summary>
+    /// EN: Checks the hotkeys. Returns the resource key of the error, or null if they are valid.
+    /// Empty ones are skipped (they disable that hotkey).
+    /// ES: Valida los atajos. Devuelve la clave de texto del error, o null si son válidos.
+    /// Los vacíos se omiten (desactivan ese atajo).
+    /// </summary>
+    private string? ValidateHotkeys()
+    {
+        var parsed = new[] { HotkeyToggle, HotkeyVolumeUp, HotkeyVolumeDown, HotkeyMute }
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(HotkeyParser.Parse)
+            .ToList();
+
+        if (parsed.Any(p => p is null)) return "Settings_ErrInvalid";
+        if (parsed.Distinct().Count() != parsed.Count) return "Settings_ErrDuplicate";
+        return null;
+    }
+
     [RelayCommand]
     private void RestoreDefaults()
     {
-        bool autostart = StartWithWindows; // el inicio con Windows no forma parte de los valores por defecto
+        bool autostart = StartWithWindows; // EN: start with Windows is not part of the defaults. ES: el inicio con Windows no forma parte de los valores por defecto.
         Load(new UserPreferences());
         StartWithWindows = autostart;
     }
@@ -82,19 +105,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        var combos = new[] { HotkeyToggle, HotkeyVolumeUp, HotkeyVolumeDown, HotkeyMute }
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .ToList();
-
-        var parsed = combos.Select(HotkeyParser.Parse).ToList();
-        if (parsed.Any(p => p is null))
+        if (ValidateHotkeys() is { } error)
         {
-            ErrorText = Loc.Get("Settings_ErrInvalid");
-            return;
-        }
-        if (parsed.Distinct().Count() != parsed.Count)
-        {
-            ErrorText = Loc.Get("Settings_ErrDuplicate");
+            ErrorText = Loc.Get(error);
             return;
         }
 

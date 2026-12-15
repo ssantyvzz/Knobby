@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
-using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +10,12 @@ using Knobby.Services;
 
 namespace Knobby.ViewModels;
 
+/// <summary>
+/// EN: Main window state: master volume, output device, per-app mixer rows, presets and help.
+/// It never references the window: the window hands it delegates and events.
+/// ES: Estado de la ventana principal: volumen maestro, dispositivo de salida, filas del mezclador,
+/// presets y ayuda. Nunca referencia la ventana: la ventana le entrega delegados y eventos.
+/// </summary>
 public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
 {
     private readonly AudioController _audio;
@@ -26,13 +31,13 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     private readonly DispatcherTimer _metersTimer = new();
     private readonly DispatcherTimer _flashTimer = new();
 
-    private Dictionary<string, string> _deviceMap = new();
+    private Dictionary<string, string> _deviceMap = new(); // EN: label → device id. ES: etiqueta → id del dispositivo.
     private string? _selectedId;
     private string? _currentPreset;
     private bool _syncing, _refreshingDevices;
     private int _ticks, _masterPending, _devicesPending;
 
-    // ---------- Estado enlazado a la vista ----------
+    // ---------- Bound state / Estado enlazado a la vista ----------
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MuteGlyph))]
     private int _volume;
@@ -58,39 +63,52 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     public string MuteGlyph => VolumeIcons.Symbol(Volume, IsMuted);
     public string MuteTooltip => Loc.Get(IsMuted ? "Audio_Unmute" : "Audio_Mute");
 
-    // ---------- Puntos de contacto con la ventana (sin referenciarla) ----------
+    private UserPreferences Prefs => _settings.Data.Preferences;
+    public string StepDownTooltip => Loc.Format("Main_StepDown", Prefs.ButtonStep);
+    public string StepUpTooltip => Loc.Format("Main_StepUp", Prefs.ButtonStep);
+
+    // ---------- Window touch points (no window reference) / Puntos de contacto con la ventana ----------
+    /// <summary>EN: Kept up to date by the window; hidden means no polling. ES: La ventana lo mantiene al día; oculta significa sin sondeo.</summary>
     public bool IsWindowVisible { get; set; }
 
     private IReadOnlyList<string> _hotkeyHelp = Array.Empty<string>();
+
+    /// <summary>EN: Hotkey lines shown in the help card; rebuilds the text if the card is open. ES: Líneas de atajos de la ayuda; rehace el texto si la ayuda está abierta.</summary>
     public IReadOnlyList<string> HotkeyHelp
     {
         get => _hotkeyHelp;
         set
         {
             _hotkeyHelp = value;
-            if (IsHelpVisible) HelpText = BuildHelpText(); // si la ayuda está abierta, se rehace el texto
+            if (IsHelpVisible) HelpText = BuildHelpText();
         }
     }
 
+    /// <summary>EN: Asks the user for a preset name (null = cancelled). ES: Pide al usuario el nombre del preset (null = cancelado).</summary>
     public Func<string?> AskPresetName { get; set; } = () => null;
+
+    /// <summary>EN: Tray balloon text (presets applied while the window is hidden). ES: Texto de la notificación de bandeja (presets aplicados con la ventana oculta).</summary>
     public event Action<string>? Notification;
-    public event Action<int, bool>? OsdRequested; // volumen y silencio tras un atajo
-    public Action? ShowSettings { get; set; }      // la ventana abre el diálogo de configuración
 
-    private UserPreferences Prefs => _settings.Data.Preferences;
-    public string StepDownTooltip => Loc.Format("Main_StepDown", Prefs.ButtonStep);
-    public string StepUpTooltip => Loc.Format("Main_StepUp", Prefs.ButtonStep);
+    /// <summary>EN: Volume and mute state after a hotkey, to show the OSD. ES: Volumen y silencio tras un atajo, para mostrar el OSD.</summary>
+    public event Action<int, bool>? OsdRequested;
 
-    /// <summary>Las preferencias cambiaron: se refrescan los textos que dependen de ellas.</summary>
-    public void OnPreferencesChanged()
+    /// <summary>EN: The window opens the settings dialog. ES: La ventana abre el diálogo de configuración.</summary>
+    public Action? ShowSettings { get; set; }
+
+    [RelayCommand]
+    private void OpenSettings() => ShowSettings?.Invoke();
+
+    /// <summary>EN: Preferences changed: refreshes the texts that depend on them. ES: Las preferencias cambiaron: se refrescan los textos que dependen de ellas.</summary>
+    public void OnPreferencesChanged() => RaiseStepTooltipsChanged();
+
+    private void RaiseStepTooltipsChanged()
     {
         OnPropertyChanged(nameof(StepDownTooltip));
         OnPropertyChanged(nameof(StepUpTooltip));
     }
 
-    [RelayCommand]
-    private void OpenSettings() => ShowSettings?.Invoke();
-
+    // ---------- Lifecycle / Ciclo de vida ----------
     internal MainViewModel(AudioController audio, SettingsStore settings, PresetService presets, IconProvider icons)
     {
         _audio = audio;
@@ -104,7 +122,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         Loc.LanguageChanged += OnLanguageChanged;
 
         _masterTimer.Interval = TimeSpan.FromMilliseconds(Config.MasterSafetyPollMs);
-        _masterTimer.Tick += (_, _) => PollMaster();
+        _masterTimer.Tick += (_, _) => SyncMasterSafe(); // EN: safety net; events do the real work. ES: red de seguridad; lo normal llega por eventos.
         _sessionsTimer.Interval = TimeSpan.FromMilliseconds(Config.SessionsPollMs);
         _sessionsTimer.Tick += (_, _) => PollSessions();
         _metersTimer.Interval = TimeSpan.FromMilliseconds(Config.MeterPollMs);
@@ -137,29 +155,35 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _audio.Dispose();
     }
 
-    /// <summary>La ventana se acaba de mostrar: se actualiza lo que no se sondea estando oculta.</summary>
+    /// <summary>
+    /// EN: The window was just shown: updates what is not polled while hidden.
+    /// ES: La ventana se acaba de mostrar: se actualiza lo que no se sondea estando oculta.
+    /// </summary>
     public void RefreshOnShow()
     {
-        try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
+        RefreshDevicesSafe();
         RefreshSessions();
     }
 
-    // ---------- Idioma ----------
+    // ---------- Language / Idioma ----------
     private void OnLanguageChanged()
     {
         OnPropertyChanged(nameof(MuteTooltip));
-        OnPropertyChanged(nameof(StepDownTooltip));
-        OnPropertyChanged(nameof(StepUpTooltip));
+        RaiseStepTooltipsChanged();
         UpdateTrayTooltip();
         RefreshPresetText();
-        try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
+        RefreshDevicesSafe();
         if (IsHelpVisible) HelpText = BuildHelpText();
         _flashTimer.Stop();
-        StatusText = ""; // el aviso temporal estaba en el idioma anterior
+        StatusText = ""; // EN: the temporary notice was in the old language. ES: el aviso temporal estaba en el idioma anterior.
         foreach (var row in Rows) row.RefreshLanguage();
     }
 
-    // ---------- Volumen maestro ----------
+    // ---------- Master volume / Volumen maestro ----------
+    /// <summary>
+    /// EN: The slider and the buttons write here: a change made by the user (not by Windows).
+    /// ES: El slider y los botones escriben aquí: cambio hecho por el usuario (no por Windows).
+    /// </summary>
     partial void OnVolumeChanged(int value)
     {
         if (_syncing) return;
@@ -172,7 +196,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _audio.SetVolume(percent);
         if (percent > 0 && _audio.IsMuted())
         {
-            _audio.SetMuted(false); // al subir el volumen se quita el silencio
+            _audio.SetMuted(false); // EN: raising the volume unmutes. ES: al subir el volumen se quita el silencio.
             IsMuted = false;
         }
         UpdatePresetBadge();
@@ -198,11 +222,14 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         catch (Exception ex) { Log.Error("Error al silenciar", ex); }
     }
 
-    // ---------- Atajos globales (funcionan con la ventana oculta) ----------
+    private void UpdateTrayTooltip() =>
+        TrayTooltip = IsMuted ? Loc.Get("Tray_Muted") : Loc.Format("Tray_Volume", Volume);
+
+    // ---------- Global hotkeys (work with the window hidden) / Atajos globales (con la ventana oculta) ----------
     public void StepFromHotkey(int delta)
     {
-        SyncMasterSafe(); // se parte del valor real de Windows
-        Volume = Math.Clamp(Volume + delta, 0, 100); // el setter lo aplica y quita el silencio si sube
+        SyncMasterSafe(); // EN: start from the real Windows value. ES: se parte del valor real de Windows.
+        Volume = Math.Clamp(Volume + delta, 0, 100); // EN: the setter applies it and unmutes if it rises. ES: el setter lo aplica y quita el silencio si sube.
         OsdRequested?.Invoke(Volume, IsMuted);
     }
 
@@ -212,11 +239,9 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         OsdRequested?.Invoke(Volume, IsMuted);
     }
 
-    private void UpdateTrayTooltip() =>
-        TrayTooltip = IsMuted ? Loc.Get("Tray_Muted") : Loc.Format("Tray_Volume", Volume);
-
-    // ---------- Eventos de Windows: llegan desde hilos de COM ----------
-    // Solo se encola el trabajo en el hilo de la UI; los avisos repetidos se agrupan en uno.
+    // ---------- Windows events (arrive on COM threads) / Eventos de Windows (llegan desde hilos de COM) ----------
+    // EN: Only the work is queued to the UI thread; repeated notifications are coalesced into one.
+    // ES: Solo se encola el trabajo en el hilo de la UI; los avisos repetidos se agrupan en uno.
     private void OnMasterChangedExternally()
     {
         if (Interlocked.Exchange(ref _masterPending, 1) != 0) return;
@@ -241,25 +266,24 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
     {
         try
         {
-            _audio.Reconnect(); // vuelve a suscribirse a los eventos del nuevo dispositivo
-            if (_audio.DeviceId != _selectedId)
-            {
-                _selectedId = _audio.DeviceId;
-                ResetForDeviceChange();
-            }
-            else if (IsWindowVisible) RefreshDevices();
+            _audio.Reconnect(); // EN: resubscribes to the new device events. ES: vuelve a suscribirse a los eventos del nuevo dispositivo.
+            if (!DefaultDeviceChanged() && IsWindowVisible) RefreshDevices();
             if (IsWindowVisible) RefreshSessions();
         }
         catch (Exception ex) { Log.Error("Error al procesar un cambio de dispositivo", ex); }
     }
 
-    // ---------- Sondeos: detectan cambios hechos fuera de la app ----------
+    // ---------- Polling: detects changes made outside the app / Sondeos: cambios hechos fuera de la app ----------
     private void SyncMasterSafe()
     {
         try { SyncMaster(); }
         catch { try { _audio.Reconnect(); } catch { } }
     }
 
+    /// <summary>
+    /// EN: Copies Windows master volume and mute into the view model without writing them back.
+    /// ES: Copia el volumen y el silencio maestro de Windows al view model sin reescribirlos.
+    /// </summary>
     private void SyncMaster()
     {
         int volume = _audio.GetVolume();
@@ -275,16 +299,11 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         if (changed) UpdateTrayTooltip();
     }
 
-    private void PollMaster() => SyncMasterSafe(); // red de seguridad; lo normal llega por eventos
-
     private void PollSessions()
     {
         _ticks++;
-        if (!IsWindowVisible) return; // con la ventana oculta no se toca la API de audio
-        if (_ticks % Config.DevicePollEvery == 0)
-        {
-            try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
-        }
+        if (!IsWindowVisible) return; // EN: the audio API is not touched while hidden. ES: con la ventana oculta no se toca la API de audio.
+        if (_ticks % Config.DevicePollEvery == 0) RefreshDevicesSafe();
         RefreshSessions();
         UpdatePresetBadge();
     }
@@ -296,14 +315,14 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         foreach (var row in Rows) row.UpdateMeter();
     }
 
-    // ---------- Dispositivos ----------
+    // ---------- Devices / Dispositivos ----------
     private void RefreshDevices()
     {
         var map = new Dictionary<string, string>();
         foreach (var (id, name) in _audio.ListDevices())
         {
             string label = name; int n = 2;
-            while (map.ContainsKey(label)) label = $"{name} ({n++})";
+            while (map.ContainsKey(label)) label = $"{name} ({n++})"; // EN: disambiguates equal names. ES: distingue nombres repetidos.
             map[label] = id;
         }
         _deviceMap = map;
@@ -314,7 +333,8 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _refreshingDevices = true;
         try
         {
-            // Solo se toca la lista si cambió: modificarla cierra el desplegable abierto
+            // EN: The list is only touched if it changed: modifying it closes an open dropdown.
+            // ES: Solo se toca la lista si cambió: modificarla cierra el desplegable abierto.
             if (!Devices.SequenceEqual(labels))
             {
                 Devices.Clear();
@@ -325,7 +345,12 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         finally { _refreshingDevices = false; }
     }
 
-    // El usuario eligió otro dispositivo en el desplegable
+    private void RefreshDevicesSafe()
+    {
+        try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
+    }
+
+    /// <summary>EN: The user picked another device in the dropdown. ES: El usuario eligió otro dispositivo en el desplegable.</summary>
     partial void OnSelectedDeviceChanged(string? value)
     {
         if (_refreshingDevices || value is null) return;
@@ -334,7 +359,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         if (_audio.SetDefaultDevice(id))
         {
             Flash(Loc.Format("Device_Switched", value));
-            RefreshSessions(); // detecta el cambio y recarga maestro y apps
+            RefreshSessions(); // EN: detects the change and reloads master and apps. ES: detecta el cambio y recarga maestro y apps.
         }
         else
         {
@@ -343,19 +368,16 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         }
     }
 
-    private void RefreshSessions()
+    /// <summary>
+    /// EN: True (after resetting the view) if the Windows default output differs from the one shown.
+    /// ES: True (tras reiniciar la vista) si la salida predeterminada de Windows difiere de la mostrada.
+    /// </summary>
+    private bool DefaultDeviceChanged()
     {
-        try
-        {
-            _audio.Reconnect(); // por si cambió el dispositivo predeterminado
-            if (_audio.DeviceId != _selectedId)
-            {
-                _selectedId = _audio.DeviceId;
-                ResetForDeviceChange();
-            }
-            UpdateRows(_audio.GetAppGroups());
-        }
-        catch { }
+        if (_audio.DeviceId == _selectedId) return false;
+        _selectedId = _audio.DeviceId;
+        ResetForDeviceChange();
+        return true;
     }
 
     private void ResetForDeviceChange()
@@ -363,10 +385,22 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         Rows.Clear();
         _rowMap.Clear();
         SyncMasterSafe();
-        try { RefreshDevices(); } catch (Exception ex) { Log.Error("Error al actualizar los dispositivos", ex); }
+        RefreshDevicesSafe();
     }
 
-    // ---------- Filas del mezclador ----------
+    // ---------- Mixer rows / Filas del mezclador ----------
+    private void RefreshSessions()
+    {
+        try
+        {
+            _audio.Reconnect(); // EN: in case the default device changed. ES: por si cambió el dispositivo predeterminado.
+            DefaultDeviceChanged();
+            UpdateRows(_audio.GetAppGroups());
+        }
+        catch { /* EN: devices and sessions can vanish at any time. ES: dispositivos y sesiones pueden desaparecer en cualquier momento. */ }
+    }
+
+    /// <summary>EN: Adds, updates and removes rows to match the current app groups. ES: Añade, actualiza y quita filas para igualar los grupos de apps actuales.</summary>
     private void UpdateRows(List<AppGroup> groups)
     {
         var names = groups.Select(g => g.Name).ToHashSet();
@@ -392,9 +426,12 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         ApplyOrder();
     }
 
+    /// <summary>
+    /// EN: Favorites first, then "System sounds", then alphabetical. Rows are moved in place (no Clear) so the list does not flicker.
+    /// ES: Favoritas primero, luego "Sonidos del sistema" y el resto alfabético. Las filas se mueven sin vaciar la lista para que no parpadee.
+    /// </summary>
     private void ApplyOrder()
     {
-        // Favoritas primero, luego "Sonidos del sistema" y el resto alfabético
         var desired = Rows
             .OrderBy(r => !_pinned.Contains(r.Name))
             .ThenBy(r => r.Name != Config.SystemSoundsName)
@@ -415,7 +452,8 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         ApplyOrder();
     }
 
-    // ---------- Presets ----------
+    // ---------- Status line / Línea de estado ----------
+    /// <summary>EN: Shows a temporary message under the presets. ES: Muestra un mensaje temporal bajo los presets.</summary>
     private void Flash(string text)
     {
         StatusText = text;
@@ -423,6 +461,7 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         _flashTimer.Start();
     }
 
+    // ---------- Presets ----------
     private void RefreshPresets()
     {
         var names = _presets.Names();
@@ -441,7 +480,10 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         UpdatePresetBadge();
     }
 
-    /// <summary>El desplegable muestra el preset activo y avisa si ya no coincide.</summary>
+    /// <summary>
+    /// EN: The dropdown shows the active preset and flags it when the current state no longer matches.
+    /// ES: El desplegable muestra el preset activo y avisa si ya no coincide.
+    /// </summary>
     private void UpdatePresetBadge()
     {
         if (_currentPreset is null) return;
@@ -452,39 +494,33 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
             : Loc.Format("Preset_Modified", _currentPreset);
     }
 
-    // El usuario eligió un preset en el desplegable
+    /// <summary>EN: The user picked a preset in the dropdown. ES: El usuario eligió un preset en el desplegable.</summary>
     partial void OnSelectedPresetChanged(string? value)
     {
         if (value is null) return;
         _currentPreset = value;
         Flash(ApplyPreset(value));
-        SelectedPreset = null; // así volver a elegir el mismo preset sigue funcionando
-        // el ComboBox borra su texto al perder la selección: se vuelve a publicar el nuestro
-        Application.Current.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(PresetText)));
+        SelectedPreset = null; // EN: so choosing the same preset again still works. ES: así volver a elegir el mismo preset sigue funcionando.
+        // EN: The ComboBox clears its text when it loses the selection: our text is published again.
+        // ES: El ComboBox borra su texto al perder la selección: se vuelve a publicar el nuestro.
+        _dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(PresetText)));
     }
 
+    /// <summary>EN: Applies a preset and returns the message to show. ES: Aplica un preset y devuelve el mensaje a mostrar.</summary>
     private string ApplyPreset(string name)
     {
         var preset = _presets.Get(name);
         if (preset is null) return Loc.Format("Preset_ApplyFailed", name);
         _currentPreset = name;
-        var missing = new List<string>();
-        try
-        {
-            if (preset.Master is int master)
-                Volume = Math.Clamp(master, 0, 100); // el setter lo aplica a Windows
 
-            foreach (var (app, cfg) in preset.Apps)
-            {
-                if (!_rowMap.TryGetValue(app, out var row)) { missing.Add(app); continue; }
-                row.Apply(Math.Clamp(cfg.Volume, 0, 100), cfg.Muted);
-            }
-        }
+        List<string> missing;
+        try { missing = ApplyToMixer(preset); }
         catch (Exception ex)
         {
             Log.Error($"Error al aplicar el preset {name}", ex);
             return Loc.Format("Preset_ApplyFailed", name);
         }
+
         string text = Loc.Format("Preset_Applied", name);
         if (missing.Count > 0)
             text += " " + Loc.Format("Preset_NotOpen",
@@ -493,10 +529,28 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         return text;
     }
 
-    /// <summary>Desde el menú de la bandeja, con la ventana abierta u oculta.</summary>
+    /// <summary>
+    /// EN: Writes the preset to the master and to each open app. Returns the apps that are not open.
+    /// ES: Escribe el preset en el maestro y en cada app abierta. Devuelve las apps que no están abiertas.
+    /// </summary>
+    private List<string> ApplyToMixer(AppPreset preset)
+    {
+        var missing = new List<string>();
+        if (preset.Master is int master)
+            Volume = Math.Clamp(master, 0, 100); // EN: the setter applies it to Windows. ES: el setter lo aplica a Windows.
+
+        foreach (var (app, cfg) in preset.Apps)
+        {
+            if (!_rowMap.TryGetValue(app, out var row)) { missing.Add(app); continue; }
+            row.Apply(Math.Clamp(cfg.Volume, 0, 100), cfg.Muted);
+        }
+        return missing;
+    }
+
+    /// <summary>EN: From the tray menu, with the window open or hidden. ES: Desde el menú de la bandeja, con la ventana abierta u oculta.</summary>
     public void ApplyPresetFromTray(string name)
     {
-        if (!IsWindowVisible) RefreshSessions(); // con la ventana oculta la lista no se actualiza
+        if (!IsWindowVisible) RefreshSessions(); // EN: the list is not updated while hidden. ES: con la ventana oculta la lista no se actualiza.
         string text = ApplyPreset(name);
         if (IsWindowVisible) Flash(text);
         else Notification?.Invoke(text);
@@ -529,11 +583,11 @@ public sealed partial class MainViewModel : InteractiveViewModel, IDisposable
         Flash(Loc.Format("Preset_Deleted", name));
     }
 
-    // ---------- Ayuda ----------
+    // ---------- Help / Ayuda ----------
     [RelayCommand]
     private void ToggleHelp()
     {
-        if (!IsHelpVisible) HelpText = BuildHelpText(); // el estado del atajo pudo cambiar
+        if (!IsHelpVisible) HelpText = BuildHelpText(); // EN: the hotkey state may have changed. ES: el estado del atajo pudo cambiar.
         IsHelpVisible = !IsHelpVisible;
     }
 
