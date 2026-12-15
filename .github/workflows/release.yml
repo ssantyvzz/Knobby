@@ -1,3 +1,5 @@
+# EN: Publishes a GitHub release when a tag starting with "v" is pushed (for example v1.0.0).
+# ES: Publica un release de GitHub al subir una etiqueta que empiece por "v" (por ejemplo v1.0.0).
 name: release
 on:
   push:
@@ -10,7 +12,8 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      APP: Knobby   # debe coincidir con <AssemblyName> del .csproj
+      APP: Knobby                  # EN: must match <AssemblyName> in the .csproj. ES: debe coincidir con <AssemblyName> del .csproj.
+      TAG: ${{ github.ref_name }}  # EN: scripts read it from the environment, never inlined. ES: los scripts lo leen del entorno, nunca insertado en el texto.
     steps:
       - uses: actions/checkout@v4
 
@@ -18,33 +21,40 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Calcular versión desde la etiqueta
-        id: ver
+      # EN: "v1.2.3" → VERSION=1.2.3, available to the following steps.
+      # ES: "v1.2.3" → VERSION=1.2.3, disponible para los pasos siguientes.
+      - name: Compute version from the tag
         shell: pwsh
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
-          "version=$v" >> $env:GITHUB_OUTPUT
+          $v = $env:TAG.TrimStart('v')
+          "VERSION=$v" >> $env:GITHUB_ENV
 
-      # - name: Pruebas
-      #   run: dotnet test -c Release -p:Version=${{ steps.ver.outputs.version }}
+      # EN: When a unit test project exists, enable this step.
+      # ES: Cuando exista un proyecto de pruebas unitarias, activar este paso.
+      # - name: Test
+      #   run: dotnet test -c Release "-p:Version=$env:VERSION"
 
-      - name: Publicar (requiere el runtime de .NET)
+      - name: Publish (requires the .NET runtime)
+        shell: pwsh
         run: >
           dotnet publish -c Release -r win-x64 --self-contained false
           -p:PublishSingleFile=true -p:PublishReadyToRun=true
-          -p:Version=${{ steps.ver.outputs.version }} -o out/fd
+          "-p:Version=$env:VERSION" -o out/fd
 
-      - name: Publicar (autocontenida, no requiere .NET)
+      - name: Publish (self-contained, no .NET needed)
+        shell: pwsh
         run: >
           dotnet publish -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:PublishReadyToRun=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:Version=${{ steps.ver.outputs.version }} -o out/sc
+          "-p:Version=$env:VERSION" -o out/sc
 
-      - name: Empaquetar y calcular hashes
+      # EN: One zip per variant, plus SHA256SUMS.txt ("<hash>  <file>" lines, lowercase hash).
+      # ES: Un zip por variante, más SHA256SUMS.txt (líneas "<hash>  <archivo>", hash en minúsculas).
+      - name: Package and compute hashes
         shell: pwsh
         run: |
-          $v = '${{ steps.ver.outputs.version }}'
+          $v = $env:VERSION
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "out/fd/$env:APP.exe" -DestinationPath "dist/$env:APP-$v-win-x64.zip"
           Compress-Archive -Path "out/sc/$env:APP.exe" -DestinationPath "dist/$env:APP-$v-win-x64-self-contained.zip"
@@ -53,51 +63,61 @@ jobs:
             "$h  $($_.Name)"
           } | Set-Content dist/SHA256SUMS.txt
 
-      # Busca en CHANGELOG.md la sección "## [<versión>]" de esta etiqueta y la guarda en un archivo temporal.
+      # EN: Looks in CHANGELOG.md for the "## [<version>]" section of this tag and saves it to a temp file.
+      # If it does not exist (or the file is missing) nothing fails: the release only gets the auto-generated notes.
+      # ES: Busca en CHANGELOG.md la sección "## [<versión>]" de esta etiqueta y la guarda en un archivo temporal.
       # Si no existe (o el archivo falta), no pasa nada: el release sale solo con las notas autogeneradas.
-      - name: Extraer notas del CHANGELOG
-        id: notes
+      - name: Extract notes from the CHANGELOG
         shell: pwsh
         run: |
-          $v = '${{ steps.ver.outputs.version }}'
-          $out = Join-Path $env:RUNNER_TEMP 'release-notes.md'
-          $found = 'false'
-          if (Test-Path CHANGELOG.md) {
+          # EN: Text between the version heading and the next one; $null if there is none.
+          # ES: Texto entre el encabezado de la versión y el siguiente; $null si no hay.
+          function Get-ChangelogSection($version) {
+            if (-not (Test-Path CHANGELOG.md)) { return $null }
             $lines = Get-Content CHANGELOG.md -Encoding utf8
-            $pattern = '^##\s+\[' + [regex]::Escape($v) + '\]'
+            $heading = '^##\s+\[' + [regex]::Escape($version) + '\]'
+
             $start = -1
             for ($i = 0; $i -lt $lines.Count; $i++) {
-              if ($lines[$i] -match $pattern) { $start = $i + 1; break }
+              if ($lines[$i] -match $heading) { $start = $i + 1; break }
             }
-            if ($start -ge 0) {
-              $body = @()
-              for ($i = $start; $i -lt $lines.Count; $i++) {
-                # termina en la siguiente versión ("## ") o en las referencias de enlaces ("[x]: url")
-                if ($lines[$i] -match '^##\s' -or $lines[$i] -match '^\[[^\]]+\]:\s') { break }
-                $body += $lines[$i]
-              }
-              $text = ($body -join "`n").Trim()
-              if ($text) {
-                Set-Content -Path $out -Value $text -Encoding utf8
-                $found = 'true'
-              }
-            }
-          }
-          if ($found -eq 'true') { Write-Host "Notas del CHANGELOG encontradas para $v" }
-          else { Write-Host "::notice::Sin sección [$v] en CHANGELOG.md: se usan solo las notas autogeneradas" }
-          "found=$found" >> $env:GITHUB_OUTPUT
+            if ($start -lt 0) { return $null }
 
-      - name: Crear el release
+            $body = @()
+            for ($i = $start; $i -lt $lines.Count; $i++) {
+              # EN: ends at the next version ("## ") or at the link references ("[x]: url").
+              # ES: termina en la siguiente versión ("## ") o en las referencias de enlaces ("[x]: url").
+              if ($lines[$i] -match '^##\s' -or $lines[$i] -match '^\[[^\]]+\]:\s') { break }
+              $body += $lines[$i]
+            }
+            $text = ($body -join "`n").Trim()
+            if ($text) { return $text }
+            return $null
+          }
+
+          $v = $env:VERSION
+          $notes = Get-ChangelogSection $v
+          if ($notes) {
+            Set-Content -Path (Join-Path $env:RUNNER_TEMP 'release-notes.md') -Value $notes -Encoding utf8
+            Write-Host "CHANGELOG notes found for $v"
+          } else {
+            Write-Host "::notice::No [$v] section in CHANGELOG.md: using only the auto-generated notes"
+          }
+
+      - name: Create the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = '${{ github.ref_name }}'
+          $tag = $env:TAG
           $flags = @('--generate-notes', '--title', $tag)
-          if ($tag -match '-') { $flags += '--prerelease' }   # v1.0.0-beta.1 → pre-release
-          # Las notas del CHANGELOG van primero; las autogeneradas (commits/PR) se añaden debajo
+          if ($tag -match '-') { $flags += '--prerelease' }   # EN: v1.0.0-beta.1 → pre-release. ES: v1.0.0-beta.1 → pre-release.
+
+          # EN: CHANGELOG notes go first; the auto-generated ones (commits/PRs) are appended below.
+          # The previous step only writes the file when it found the section.
+          # ES: Las notas del CHANGELOG van primero; las autogeneradas (commits/PR) se añaden debajo.
+          # El paso anterior solo escribe el archivo si encontró la sección.
           $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
-          if ('${{ steps.notes.outputs.found }}' -eq 'true' -and (Test-Path $notesFile)) {
-            $flags += @('--notes-file', $notesFile)
-          }
+          if (Test-Path $notesFile) { $flags += @('--notes-file', $notesFile) }
+
           gh release create $tag dist/*.zip dist/SHA256SUMS.txt @flags

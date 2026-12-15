@@ -1,3 +1,5 @@
+# EN: Continuous integration: runs on every push to main and on every pull request.
+# ES: Integración continua: se ejecuta en cada push a main y en cada pull request.
 name: build
 on:
   push:
@@ -9,33 +11,57 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      # EN: Every language file must have the same keys and {n} placeholders as en.json (the reference).
+      # ES: Cada archivo de idioma debe tener las mismas claves y marcadores {n} que en.json (la referencia).
       - name: Check language files
         shell: pwsh
         run: |
-          $dir = 'Resources/Strings'
-          $files = Get-ChildItem $dir -Filter '*.json'
-          $tables = @{}
-          foreach ($f in $files) {
-            $tables[$f.Name] = Get-Content $f.FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+          # EN: Placeholders of a text ("{0}", "{1}"...), sorted, as one string that can be compared.
+          # ES: Marcadores de un texto ("{0}", "{1}"...), ordenados, como una cadena comparable.
+          function Get-Placeholders($text) {
+            ([regex]::Matches($text, '\{\d+\}') | ForEach-Object Value | Sort-Object) -join ','
           }
-          $ref = $tables['en.json']
+
+          $tables = @{}
+          foreach ($file in Get-ChildItem 'Resources/Strings' -Filter '*.json') {
+            $tables[$file.Name] = Get-Content $file.FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+          }
+          $reference = $tables['en.json']
+
           $failed = $false
           foreach ($name in $tables.Keys) {
-            $t = $tables[$name]
-            foreach ($k in $ref.Keys) {
-              if (-not $t.ContainsKey($k)) { Write-Host "::error::$name: missing key $k"; $failed = $true; continue }
-              $a = ([regex]::Matches($ref[$k], '\{\d+\}') | ForEach-Object Value | Sort-Object) -join ','
-              $b = ([regex]::Matches($t[$k],   '\{\d+\}') | ForEach-Object Value | Sort-Object) -join ','
-              if ($a -ne $b) { Write-Host "::error::$name: placeholders differ in $k"; $failed = $true }
+            $table = $tables[$name]
+
+            # EN: Missing keys and different placeholders. ES: Claves que faltan y marcadores distintos.
+            foreach ($key in $reference.Keys) {
+              if (-not $table.ContainsKey($key)) {
+                Write-Host "::error::${name}: missing key $key"
+                $failed = $true
+                continue
+              }
+              if ((Get-Placeholders ($reference[$key])) -ne (Get-Placeholders ($table[$key]))) {
+                Write-Host "::error::${name}: placeholders differ in $key"
+                $failed = $true
+              }
             }
-            foreach ($k in $t.Keys) {
-              if (-not $ref.ContainsKey($k)) { Write-Host "::error::$name: extra key $k (not in en.json)"; $failed = $true }
+
+            # EN: Keys that do not exist in the reference. ES: Claves que no existen en la referencia.
+            foreach ($key in $table.Keys) {
+              if (-not $reference.ContainsKey($key)) {
+                Write-Host "::error::${name}: extra key $key (not in en.json)"
+                $failed = $true
+              }
             }
           }
           if ($failed) { exit 1 }
+
       - run: dotnet build -c Release
-      # Cuando existan pruebas unitarias:
+
+      # EN: When a unit test project exists, enable this step.
+      # ES: Cuando exista un proyecto de pruebas unitarias, activar este paso.
       # - run: dotnet test -c Release --no-build
