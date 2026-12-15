@@ -4,16 +4,20 @@ using System.Runtime.InteropServices;
 namespace Knobby.Services;
 
 /// <summary>
-/// Cambiar el dispositivo de salida predeterminado de Windows.
-/// Windows no ofrece API pública: se usa la interfaz COM no documentada IPolicyConfig
-/// (la misma del panel de sonido y de utilidades como SoundSwitch). No requiere administrador.
+/// EN: Changes the Windows default output device. Windows has no public API for this, so it uses the
+/// undocumented IPolicyConfig COM interface (the one behind the sound panel and tools like SoundSwitch).
+/// No administrator rights required.
+/// ES: Cambia el dispositivo de salida predeterminado de Windows. No hay API pública: se usa la interfaz COM
+/// no documentada IPolicyConfig (la del panel de sonido y de utilidades como SoundSwitch).
+/// No requiere administrador.
 /// </summary>
 internal static class PolicyConfig
 {
     [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
     private class PolicyConfigClient { }
 
-    // Solo importa el ORDEN de la tabla virtual: los métodos que no se usan van como relleno.
+    // EN: Only the vtable ORDER matters; unused methods are placeholders.
+    // ES: Solo importa el ORDEN de la tabla virtual; los métodos sin uso son relleno.
     [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPolicyConfig
     {
@@ -31,16 +35,23 @@ internal static class PolicyConfig
         [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int isVisible);
     }
 
-    // eConsole, eMultimedia, eCommunications: como hace el panel de Windows
+    /// <summary>
+    /// EN: eConsole, eMultimedia, eCommunications: all three roles, like the Windows sound panel does.
+    /// ES: eConsole, eMultimedia, eCommunications: los tres roles, como hace el panel de Windows.
+    /// </summary>
     private static readonly uint[] Roles = { 0, 1, 2 };
 
+    /// <summary>
+    /// EN: Makes the given device the default output for every role. Returns false (and logs) on failure.
+    /// ES: Hace del dispositivo indicado la salida predeterminada en todos los roles. Devuelve false (y registra) si falla.
+    /// </summary>
     public static bool SetDefaultOutput(string deviceId)
     {
-        object? obj = null;
+        object? client = null;
         try
         {
-            obj = new PolicyConfigClient();
-            var policy = (IPolicyConfig)obj;
+            client = new PolicyConfigClient();
+            var policy = (IPolicyConfig)client;
             foreach (var role in Roles)
             {
                 int hr = policy.SetDefaultEndpoint(deviceId, role);
@@ -55,7 +66,7 @@ internal static class PolicyConfig
         }
         finally
         {
-            if (obj is not null && Marshal.IsComObject(obj)) Marshal.ReleaseComObject(obj);
+            if (client is not null && Marshal.IsComObject(client)) Marshal.ReleaseComObject(client);
         }
     }
 }

@@ -7,7 +7,10 @@ using NAudio.CoreAudioApi.Interfaces;
 
 namespace Knobby.Services;
 
-/// <summary>Todas las sesiones de audio de una misma aplicación (p. ej. varias de Chrome).</summary>
+/// <summary>
+/// EN: All audio sessions of one application (e.g. several Chrome processes), controlled as a single unit.
+/// ES: Todas las sesiones de audio de una misma aplicación (p. ej. varias de Chrome), controladas como una sola.
+/// </summary>
 public sealed class AppGroup
 {
     private readonly List<SimpleAudioVolume> _volumes = new();
@@ -24,33 +27,39 @@ public sealed class AppGroup
         if (meter is not null) _meters.Add(meter);
     }
 
+    /// <summary>EN: Highest volume among the sessions, in %. ES: Volumen más alto entre las sesiones, en %.</summary>
     public int GetVolume() => (int)Math.Round(_volumes.Max(v => v.Volume) * 100);
 
     public void SetVolume(int percent)
     {
         float level = Math.Clamp(percent, 0, 100) / 100f;
-        foreach (var v in _volumes) v.Volume = level;
+        foreach (var volume in _volumes) volume.Volume = level;
     }
 
+    /// <summary>EN: Muted only if every session is muted. ES: Silenciada solo si todas las sesiones lo están.</summary>
     public bool IsMuted() => _volumes.All(v => v.Mute);
 
     public void SetMuted(bool muted)
     {
-        foreach (var v in _volumes) v.Mute = muted;
+        foreach (var volume in _volumes) volume.Mute = muted;
     }
 
+    /// <summary>EN: Highest current peak (0–1) among the sessions. ES: Pico actual más alto (0–1) entre las sesiones.</summary>
     public float GetPeak()
     {
         float peak = 0;
-        foreach (var m in _meters)
+        foreach (var meter in _meters)
         {
-            try { peak = Math.Max(peak, m.MasterPeakValue); } catch { }
+            try { peak = Math.Max(peak, meter.MasterPeakValue); } catch { }
         }
         return peak;
     }
 }
 
-/// <summary>Capa de acceso a la Core Audio API de Windows (NAudio). Usar solo desde el hilo de la UI.</summary>
+/// <summary>
+/// EN: Access layer over the Windows Core Audio API (NAudio). Use only from the UI thread.
+/// ES: Capa de acceso a la Core Audio API de Windows (NAudio). Usar solo desde el hilo de la UI.
+/// </summary>
 public sealed class AudioController : IDisposable
 {
     private readonly MMDeviceEnumerator _enum = new();
@@ -58,10 +67,10 @@ public sealed class AudioController : IDisposable
     private MMDevice? _device;
     private AudioEndpointVolume? _watchedVolume;
 
-    /// <summary>Cambió el volumen o el silencio del maestro. Se dispara desde un hilo de COM.</summary>
+    /// <summary>EN: Master volume or mute changed. Raised from a COM thread. ES: Cambió el volumen o el silencio del maestro. Se dispara desde un hilo de COM.</summary>
     public event Action? MasterChanged;
 
-    /// <summary>Cambió la salida predeterminada o se añadió/quitó/alteró un dispositivo. Hilo de COM.</summary>
+    /// <summary>EN: Default output changed, or a device was added/removed/altered. COM thread. ES: Cambió la salida predeterminada o se añadió/quitó/alteró un dispositivo. Hilo de COM.</summary>
     public event Action? DevicesChanged;
 
     public AudioController()
@@ -73,24 +82,26 @@ public sealed class AudioController : IDisposable
 
     private MMDevice Device => _device ?? throw new InvalidOperationException("No hay dispositivo de salida");
 
-    /// <summary>Id del dispositivo que se está controlando (la salida predeterminada de Windows).</summary>
+    /// <summary>EN: Id of the controlled device (the Windows default output). ES: Id del dispositivo que se está controlando (la salida predeterminada de Windows).</summary>
     public string? DeviceId => _device?.ID;
 
-    // ---------- Dispositivos ----------
+    // ---------- Devices / Dispositivos ----------
+    /// <summary>EN: Active output devices as (id, friendly name). ES: Dispositivos de salida activos como (id, nombre).</summary>
     public List<(string Id, string Name)> ListDevices()
     {
         var result = new List<(string, string)>();
         try
         {
-            foreach (var d in _enum.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            foreach (var device in _enum.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
             {
-                using (d) result.Add((d.ID, d.FriendlyName));
+                using (device) result.Add((device.ID, device.FriendlyName));
             }
         }
         catch { }
         return result;
     }
 
+    /// <summary>EN: Makes a device the Windows default output and rebinds to it. ES: Hace de un dispositivo la salida predeterminada de Windows y se enlaza a él.</summary>
     public bool SetDefaultDevice(string deviceId)
     {
         if (!PolicyConfig.SetDefaultOutput(deviceId)) return false;
@@ -98,32 +109,29 @@ public sealed class AudioController : IDisposable
         catch (Exception ex) { Log.Error("No se pudo enlazar con el nuevo dispositivo", ex); return false; }
     }
 
-    /// <summary>Se vuelve a enlazar solo si cambió la salida predeterminada.</summary>
+    /// <summary>
+    /// EN: Rebinds only if the default output changed (or disappeared), moving the volume subscription along.
+    /// ES: Se vuelve a enlazar solo si cambió (o desapareció) la salida predeterminada, moviendo la suscripción de volumen.
+    /// </summary>
     public void Reconnect()
     {
         MMDevice? fresh = null;
         try { fresh = _enum.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); }
-        catch { /* sin dispositivos de salida */ }
+        catch { /* EN: no output devices. ES: sin dispositivos de salida. */ }
 
-        if (fresh is null)
+        if (fresh is not null && _device is not null && _device.ID == fresh.ID)
         {
-            Unwatch();
-            _device?.Dispose();
-            _device = null;
+            fresh.Dispose(); // EN: same device, keep the current binding. ES: mismo dispositivo, se conserva el enlace.
             return;
         }
-        if (_device is not null && _device.ID == fresh.ID)
-        {
-            fresh.Dispose();
-            return;
-        }
+
         Unwatch();
         _device?.Dispose();
         _device = fresh;
-        Watch();
+        if (fresh is not null) Watch();
     }
 
-    // ---------- Eventos de Windows (sustituyen al sondeo) ----------
+    // ---------- Windows events (replace polling) / Eventos de Windows (sustituyen al sondeo) ----------
     private void Watch()
     {
         try
@@ -147,6 +155,7 @@ public sealed class AudioController : IDisposable
 
     private void OnVolumeNotification(AudioVolumeNotificationData data) => MasterChanged?.Invoke();
 
+    /// <summary>EN: Forwards device notifications that matter. ES: Reenvía las notificaciones de dispositivo que importan.</summary>
     private sealed class NotificationClient : IMMNotificationClient
     {
         private readonly Action _onChange;
@@ -159,10 +168,10 @@ public sealed class AudioController : IDisposable
         public void OnDeviceAdded(string pwstrDeviceId) => _onChange();
         public void OnDeviceRemoved(string deviceId) => _onChange();
         public void OnDeviceStateChanged(string deviceId, DeviceState newState) => _onChange();
-        public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { } // muy frecuente: se ignora
+        public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { } // EN: very frequent, ignored. ES: muy frecuente: se ignora.
     }
 
-    // ---------- Volumen maestro ----------
+    // ---------- Master volume / Volumen maestro ----------
     public int GetVolume() => (int)Math.Round(Device.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
 
     public void SetVolume(int percent) =>
@@ -172,13 +181,18 @@ public sealed class AudioController : IDisposable
 
     public void SetMuted(bool muted) => Device.AudioEndpointVolume.Mute = muted;
 
+    /// <summary>EN: Current master peak (0–1); 0 if unavailable. ES: Pico maestro actual (0–1); 0 si no está disponible.</summary>
     public float GetMasterPeak()
     {
         try { return _device?.AudioMeterInformation.MasterPeakValue ?? 0f; }
         catch { return 0f; }
     }
 
-    // ---------- Mezclador por aplicación ----------
+    // ---------- Per-app mixer / Mezclador por aplicación ----------
+    /// <summary>
+    /// EN: Sessions grouped by application: "System sounds" first, then alphabetical.
+    /// ES: Sesiones agrupadas por aplicación: "Sonidos del sistema" primero y luego orden alfabético.
+    /// </summary>
     public List<AppGroup> GetAppGroups()
     {
         var groups = new Dictionary<string, AppGroup>();
@@ -190,17 +204,19 @@ public sealed class AudioController : IDisposable
         {
             try
             {
-                var s = sessions[i];
-                if (s.State == AudioSessionState.AudioSessionStateExpired) continue;
-                var (name, exe) = SessionInfo(s);
+                var session = sessions[i];
+                if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
+
+                var (name, exe) = SessionInfo(session);
                 if (!groups.TryGetValue(name, out var group))
                     groups[name] = group = new AppGroup(name, exe);
                 group.Exe ??= exe;
+
                 AudioMeterInformation? meter = null;
-                try { meter = s.AudioMeterInformation; } catch { }
-                group.Add(s.SimpleAudioVolume, meter);
+                try { meter = session.AudioMeterInformation; } catch { }
+                group.Add(session.SimpleAudioVolume, meter);
             }
-            catch { /* sesión que desapareció mientras la leíamos */ }
+            catch { /* EN: the session vanished while reading it. ES: sesión que desapareció mientras la leíamos. */ }
         }
 
         return groups.Values
@@ -209,13 +225,17 @@ public sealed class AudioController : IDisposable
             .ToList();
     }
 
-    private static (string Name, string? Exe) SessionInfo(AudioSessionControl s)
+    /// <summary>
+    /// EN: Display name (capitalized process name) and .exe path of a session; system sounds have no .exe.
+    /// ES: Nombre visible (proceso con inicial mayúscula) y ruta del .exe de una sesión; los sonidos del sistema no tienen .exe.
+    /// </summary>
+    private static (string Name, string? Exe) SessionInfo(AudioSessionControl session)
     {
-        uint pid = s.GetProcessID;
-        if (s.IsSystemSoundsSession || pid == 0) return (Config.SystemSoundsName, null);
+        uint pid = session.GetProcessID;
+        if (session.IsSystemSoundsSession || pid == 0) return (Config.SystemSoundsName, null);
 
         var exe = Native.GetProcessExe(pid);
-        string name = exe is not null ? Path.GetFileNameWithoutExtension(exe) : s.DisplayName;
+        string name = exe is not null ? Path.GetFileNameWithoutExtension(exe) : session.DisplayName;
         if (string.IsNullOrWhiteSpace(name)) name = $"PID {pid}";
         return (char.ToUpperInvariant(name[0]) + name[1..], exe);
     }
