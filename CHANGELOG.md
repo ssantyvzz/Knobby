@@ -20,7 +20,7 @@ How to maintain this file
    If no section matches, the release is published with the auto-generated notes only.
 -->
 
-## [Unreleased]
+## [1.0.0] - 2026-12-15
 
 ### Added
 
@@ -59,9 +59,5 @@ How to maintain this file
 - Documentation: `README.md`, `README.es.md`, `CONTRIBUTING.md`, this changelog and the
   commit message guide (`gu_a_de_reglas_para_commits.md`). Licensed under MIT.
 
-<!--
-When the first tag is published, add the link references below and keep them updated, e.g.:
-
 [Unreleased]: https://github.com/ssantyvzz/Knobby/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/ssantyvzz/Knobby/releases/tag/v1.0.0
--->
