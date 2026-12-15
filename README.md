@@ -1,5 +1,7 @@
 # Knobby
 
+**English** · [Español](README.es.md)
+
 A lightweight volume mixer that lives in the Windows system tray.
 Control the master volume and the volume of every app from one small window.
 
