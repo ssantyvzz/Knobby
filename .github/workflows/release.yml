@@ -53,6 +53,40 @@ jobs:
             "$h  $($_.Name)"
           } | Set-Content dist/SHA256SUMS.txt
 
+      # Busca en CHANGELOG.md la sección "## [<versión>]" de esta etiqueta y la guarda en un archivo temporal.
+      # Si no existe (o el archivo falta), no pasa nada: el release sale solo con las notas autogeneradas.
+      - name: Extraer notas del CHANGELOG
+        id: notes
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $out = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          $found = 'false'
+          if (Test-Path CHANGELOG.md) {
+            $lines = Get-Content CHANGELOG.md -Encoding utf8
+            $pattern = '^##\s+\[' + [regex]::Escape($v) + '\]'
+            $start = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match $pattern) { $start = $i + 1; break }
+            }
+            if ($start -ge 0) {
+              $body = @()
+              for ($i = $start; $i -lt $lines.Count; $i++) {
+                # termina en la siguiente versión ("## ") o en las referencias de enlaces ("[x]: url")
+                if ($lines[$i] -match '^##\s' -or $lines[$i] -match '^\[[^\]]+\]:\s') { break }
+                $body += $lines[$i]
+              }
+              $text = ($body -join "`n").Trim()
+              if ($text) {
+                Set-Content -Path $out -Value $text -Encoding utf8
+                $found = 'true'
+              }
+            }
+          }
+          if ($found -eq 'true') { Write-Host "Notas del CHANGELOG encontradas para $v" }
+          else { Write-Host "::notice::Sin sección [$v] en CHANGELOG.md: se usan solo las notas autogeneradas" }
+          "found=$found" >> $env:GITHUB_OUTPUT
+
       - name: Crear el release
         shell: pwsh
         env:
@@ -61,4 +95,9 @@ jobs:
           $tag = '${{ github.ref_name }}'
           $flags = @('--generate-notes', '--title', $tag)
           if ($tag -match '-') { $flags += '--prerelease' }   # v1.0.0-beta.1 → pre-release
+          # Las notas del CHANGELOG van primero; las autogeneradas (commits/PR) se añaden debajo
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          if ('${{ steps.notes.outputs.found }}' -eq 'true' -and (Test-Path $notesFile)) {
+            $flags += @('--notes-file', $notesFile)
+          }
           gh release create $tag dist/*.zip dist/SHA256SUMS.txt @flags
