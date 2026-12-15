@@ -93,8 +93,7 @@ Knobby/
 │   ├── IconFactory.cs           App icons and per-app icon extraction (IconProvider)
 │   ├── Autostart.cs             Start with Windows (current-user Run key)
 │   ├── SingleInstance.cs        Single-instance mutex and "show window" signal
-│   ├── AppPaths.cs, Log.cs, Native.cs
-│   └── GlobalHotkey.cs          Earlier single-hotkey implementation (see HotkeyManager)
+│   └── AppPaths.cs, Log.cs, Native.cs
 ├── ViewModels/                MVVM view models (MainViewModel, AppRowViewModel, SettingsViewModel, InteractiveViewModel)
 ├── Views/                     XAML windows and controls plus view-only helpers
 │   ├── MainWindow, SettingsWindow, OsdWindow, AppRowView, InputDialog
@@ -140,7 +139,7 @@ The repository has no `.editorconfig`, so follow the style of the surrounding co
 - C# with `Nullable` enabled and `ImplicitUsings` disabled: add the `using` directives you need.
 - File-scoped namespaces (`namespace Knobby.Services;`), 4-space indentation, `sealed` classes by default.
 - `///` XML summaries on types and non-obvious members, focused on the **why**.
-  Existing comments are mostly in Spanish; English is fine too. Match the file you are editing and keep one language per comment.
+  Write comments in both languages: an `EN:` line followed by an `ES:` line (see any file in `Services/`).
 - No hard-coded user-facing text: use `Loc.Get` / `Loc.Format` in code and `{local:Loc Key}` in XAML.
 - XAML colors and brushes should come from theme resources (`DynamicResource ...Brush`) so light and dark themes work.
   Check both themes when changing the UI.
@@ -181,7 +180,7 @@ When you add or change a text, update **every** language file in the same PR.
 - **Types:** `feat`, `fix`, `refactor`, `docs`, `style`, `perf`, `ci`, `build`, `chore`, `test`.
 - **Language:** English, imperative mood ("add", not "added"), lowercase after the colon, no trailing period,
   50 characters or fewer for the title (72 at most).
-- **Scopes:** `audio`, `ui`, `tray`, `services`, `viewmodels`, `i18n`, `assets`.
+- **Scopes:** `audio`, `ui`, `tray`, `services`, `viewmodels`, `views`, `i18n`, `assets`.
 - **Atomic commits:** one logical change per commit; do not mix code with unrelated docs.
 - **Breaking changes:** add `!` before the colon (`feat(settings)!: ...`) and explain the impact in the body.
 
