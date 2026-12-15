@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ThemeMode="System">
     <Application.Resources>
-        <!-- Botón plano con glifo de Segoe Fluent Icons (o MDL2 en Windows 10) -->
+        <!-- Flat button with a Segoe Fluent Icons glyph (MDL2 Assets on Windows 10).
+             Botón plano con glifo de Segoe Fluent Icons (MDL2 Assets en Windows 10). -->
         <Style x:Key="IconButton" TargetType="Button">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="15"/>
@@ -15,7 +16,8 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
 
-        <!-- Botón de silencio: rojo cuando IsMuted = true (maestro y filas) -->
+        <!-- Mute button: red when IsMuted is true (master and rows).
+             Botón de silencio: rojo cuando IsMuted es true (maestro y filas). -->
         <Style x:Key="MuteButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsMuted}" Value="True">
@@ -25,7 +27,8 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Slider atenuado cuando está silenciado: no se confunde con 0 % -->
+        <!-- Slider dimmed when muted, so it is not mistaken for 0 %.
+             Slider atenuado cuando está silenciado: no se confunde con 0 %. -->
         <Style x:Key="DimWhenMuted" TargetType="Grid">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsMuted}" Value="True">
@@ -34,7 +37,8 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Porcentaje tachado cuando está silenciado -->
+        <!-- Percentage struck through when muted.
+             Porcentaje tachado cuando está silenciado. -->
         <Style x:Key="StrikeWhenMuted" TargetType="TextBlock">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsMuted}" Value="True">
