@@ -20,6 +20,12 @@ How to maintain this file
    If no section matches, the release is published with the auto-generated notes only.
 -->
 
+## [1.0.1] - 2026-12-22
+
+### Fixed
+
+- `Knobby.exe` now shows the application icon in File Explorer and Task Manager.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

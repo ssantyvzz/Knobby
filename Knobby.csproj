@@ -15,9 +15,10 @@
     <RootNamespace>Knobby</RootNamespace>
     <Product>Knobby</Product>
     <Description>Lightweight volume mixer for the Windows system tray</Description>
+    <ApplicationIcon>Assets\Knobby.ico</ApplicationIcon>
     <!-- EN: Local default; releases take the version from the git tag.
          ES: Valor local por defecto; los releases toman la versión de la etiqueta de git. -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <!-- EN: WPF0001 = ThemeMode is still marked experimental.
          ES: WPF0001 = ThemeMode todavía está marcado como experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
