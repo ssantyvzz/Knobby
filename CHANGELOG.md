@@ -20,6 +20,8 @@ How to maintain this file
    If no section matches, the release is published with the auto-generated notes only.
 -->
 
+## [Unreleased]
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed
@@ -65,5 +67,6 @@ How to maintain this file
 - Documentation: `README.md`, `README.es.md`, `CONTRIBUTING.md`, this changelog and the
   commit message guide (`gu_a_de_reglas_para_commits.md`). Licensed under MIT.
 
-[Unreleased]: https://github.com/ssantyvzz/Knobby/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ssantyvzz/Knobby/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/ssantyvzz/Knobby/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ssantyvzz/Knobby/releases/tag/v1.0.0
